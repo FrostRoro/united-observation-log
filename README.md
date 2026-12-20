@@ -15,7 +15,7 @@
 - GitHub Actions：CI、staging 自动部署、production 手动发布；
 - GitHub 仓库与基础部署文档。
 
-staging 已部署到 `https://united-observation-log-staging.frost-roro.workers.dev`。注意：`workers.dev` 在中国大陆网络下可能无法访问，正式验收需要绑定 `staging.unitedobs.cn`。
+staging 已部署并绑定到 `https://staging.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用 staging 自定义域名。
 
 尚未接入：登录、真实活动数据、地图、评论/投稿等业务功能。下一步会按模块逐步加入。
 
@@ -74,8 +74,8 @@ pnpm deploy:production
 | 环境 | Git 分支 | Cloudflare 模式 | Worker 名称 | 域名 |
 | --- | --- | --- | --- | --- |
 | 本地 | 功能分支 | development | 本地模拟 | localhost |
-| 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.cn`（待绑定） |
-| 生产 | `main` / tag | production | `united-observation-log` | `www.unitedobs.cn`（待绑定） |
+| 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.com`（已绑定） |
+| 生产 | `main` / tag | production | `united-observation-log` | `www.unitedobs.com`（待绑定） |
 
 发布流程：
 
@@ -132,4 +132,4 @@ united-observation-log/
 2. 迁移活动、地图、资讯与神人榜数据；
 3. 加入登录与权限体系；
 4. 实现打卡、评分、表情、评论、投稿与审核后台；
-5. 绑定 `staging.unitedobs.cn` 与 `www.unitedobs.cn`，完成真机测速和上线前检查。
+5. 绑定 `www.unitedobs.com`（及裸域名重定向），完成真机测速和上线前检查。
