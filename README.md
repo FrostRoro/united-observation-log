@@ -77,7 +77,9 @@ pnpm deploy:production
 | --- | --- | --- | --- | --- |
 | 本地 | 功能分支 | development | 本地模拟 | localhost |
 | 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.com`（已绑定） |
-| 生产 | `main` / tag | production | `united-observation-log` | `www.unitedobs.com`（待绑定） |
+| 生产 | `main` / tag | production | `united-observation-log` | `log.unitedobs.com`（已绑定） |
+
+`www.unitedobs.com` 与 `unitedobs.com` 目前暂时 301 跳转到 `log.unitedobs.com`；以后社群主站建立时，再把这两个 hostname 从日志 Worker 上解绑并交给主站。
 
 发布流程：
 
@@ -134,4 +136,4 @@ united-observation-log/
 2. 迁移活动、地图、资讯与神人榜数据；
 3. 加入登录与权限体系；
 4. 实现打卡、评分、表情、评论、投稿与审核后台；
-5. 绑定 `www.unitedobs.com`（及裸域名重定向），完成真机测速和上线前检查。
+5. 已完成 `log.unitedobs.com` 绑定；后续把 `www.unitedobs.com` / 裸域名切换为社群主站，并完成真机测速和上线前检查。
