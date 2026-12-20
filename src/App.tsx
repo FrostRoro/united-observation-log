@@ -1,89 +1,85 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { Icon, type IconName } from './components/Icon'
+import { ActivitiesPage } from './pages/ActivitiesPage'
+import { HallPage } from './pages/HallPage'
+import { MapPage } from './pages/MapPage'
+import { NewsPage } from './pages/NewsPage'
+import { ProfilePage } from './pages/ProfilePage'
+import type { TabKey } from './types'
 
-type Health = {
-  ok: boolean
-  service: string
-  version: string
-  runtime: string
+const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
+  { key: 'activities', label: '活动', icon: 'calendar' },
+  { key: 'hall', label: '神人榜', icon: 'spark' },
+  { key: 'map', label: '地图', icon: 'map' },
+  { key: 'news', label: '资讯', icon: 'news' },
+  { key: 'profile', label: '我的', icon: 'user' },
+]
+
+const isTabKey = (value: string): value is TabKey => tabs.some((tab) => tab.key === value)
+
+function tabFromHash(): TabKey {
+  const value = window.location.hash.replace(/^#\/?/, '')
+  return isTabKey(value) ? value : 'map'
 }
 
-type ApiState =
-  | { kind: 'loading' }
-  | { kind: 'ok'; data: Health }
-  | { kind: 'error'; message: string }
-
 function App() {
-  const [api, setApi] = useState<ApiState>({ kind: 'loading' })
+  const [tab, setTab] = useState<TabKey>(() => tabFromHash())
 
   useEffect(() => {
-    let alive = true
-
-    fetch('/api/v1/health')
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const data = (await response.json()) as Health
-        if (alive) setApi({ kind: 'ok', data })
-      })
-      .catch((error: unknown) => {
-        if (alive) {
-          setApi({
-            kind: 'error',
-            message: error instanceof Error ? error.message : '请求失败',
-          })
-        }
-      })
-
-    return () => {
-      alive = false
-    }
+    const onHashChange = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  const selectTab = (next: TabKey) => {
+    setTab(next)
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${next}`)
+  }
+
   return (
-    <main className="shell">
-      <div className="eyebrow">UNITED OBSERVATION LOG · 非官方粉丝项目</div>
-      <h1>联合观测日志</h1>
-      <p className="lead">
-        由神椿市联合观测站开发与维护的活动地图、观测记录与社区资讯平台。项目刚刚启动，接下来会把原型里的地图、活动、神人榜与资讯逐步接入真实后端。
-      </p>
-
-      <section className="status-card" aria-live="polite">
-        <div className="status-head">
-          <span className="status-dot" data-state={api.kind} />
-          <span className="status-label">
-            {api.kind === 'loading'
-              ? '正在检查 Cloudflare Worker API…'
-              : api.kind === 'ok'
-                ? 'Worker API 已连接'
-                : 'Worker API 暂不可用'}
+    <div className="app">
+      <header className="app-topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <Icon name="orbit" size={24} />
           </span>
+          <div className="brand-copy">
+            <span className="brand-kicker">UNITED OBSERVATION LOG</span>
+            <strong>联合观测日志</strong>
+          </div>
         </div>
+        <span className="fan-badge">非官方粉丝项目</span>
+      </header>
 
-        {api.kind === 'ok' && (
-          <dl className="status-grid">
-            <div>
-              <dt>服务</dt>
-              <dd>{api.data.service}</dd>
-            </div>
-            <div>
-              <dt>版本</dt>
-              <dd>v{api.data.version}</dd>
-            </div>
-            <div>
-              <dt>运行时</dt>
-              <dd>{api.data.runtime}</dd>
-            </div>
-          </dl>
-        )}
+      <main className="app-main">
+        {tab === 'activities' && <ActivitiesPage />}
+        {tab === 'hall' && <HallPage />}
+        {tab === 'map' && <MapPage />}
+        {tab === 'news' && <NewsPage />}
+        {tab === 'profile' && <ProfilePage />}
+      </main>
 
-        {api.kind === 'error' && <p className="error">接口检查失败：{api.message}</p>}
-      </section>
-
-      <footer className="foot">
-        <span>开发与运营：神椿市联合观测站</span>
-        <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 无关</span>
-      </footer>
-    </main>
+      <nav className="app-nav" aria-label="主导航">
+        {tabs.map((item) => {
+          const active = tab === item.key
+          return (
+            <button
+              key={item.key}
+              type="button"
+              className={`nav-item${item.key === 'map' ? ' nav-item--map' : ''}${active ? ' is-active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => selectTab(item.key)}
+            >
+              <span className="nav-icon">
+                <Icon name={item.icon} size={21} />
+              </span>
+              <span className="nav-label">{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
+    </div>
   )
 }
 

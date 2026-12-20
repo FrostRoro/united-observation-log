@@ -3,7 +3,7 @@
     'HarmonyOS Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
     sans-serif;
   color: #f1f6ff;
-  background: #060b15;
+  background: #050912;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -12,6 +12,7 @@
   --muted: #8a9ab5;
   --cyan: #8feeff;
   --gold: #ffc56e;
+  --violet: #b8adff;
   --line: rgba(155, 205, 255, 0.13);
 }
 
@@ -20,17 +21,33 @@
 }
 
 html {
-  background: #060b15;
+  background: #050912;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  overflow: hidden;
   background:
-    radial-gradient(60% 50% at 85% 0%, rgba(130, 115, 255, 0.18), transparent 70%),
-    radial-gradient(55% 55% at 10% 15%, rgba(73, 190, 255, 0.12), transparent 72%),
-    #060b15;
+    radial-gradient(65% 55% at 85% 0%, rgba(113, 102, 255, 0.16), transparent 70%),
+    radial-gradient(55% 55% at 8% 18%, rgba(55, 161, 224, 0.12), transparent 72%),
+    #050912;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.65;
+  background-image:
+    radial-gradient(1px 1px at 8% 12%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 27% 34%, rgba(255, 255, 255, 0.36), transparent),
+    radial-gradient(1.5px 1.5px at 63% 18%, rgba(161, 229, 255, 0.65), transparent),
+    radial-gradient(1px 1px at 82% 41%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 14% 72%, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 74% 78%, rgba(185, 174, 255, 0.55), transparent);
 }
 
 button,

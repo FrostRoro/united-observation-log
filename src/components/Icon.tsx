@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react'
+
+export type IconName = 'calendar' | 'orbit' | 'spark' | 'map' | 'news' | 'user' | 'lock'
+
+const icons: Record<IconName, ReactNode> = {
+  calendar: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="15" rx="3" />
+      <path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17" />
+      <path d="M8 14h2M14 14h2M8 17h2" />
+    </>
+  ),
+  orbit: (
+    <>
+      <circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none" />
+      <ellipse cx="12" cy="12" rx="9" ry="4.4" transform="rotate(-28 12 12)" />
+      <ellipse cx="12" cy="12" rx="9" ry="4.4" transform="rotate(32 12 12)" />
+    </>
+  ),
+  spark: (
+    <>
+      <path d="M12 3.5l2.1 6.4 6.4 2.1-6.4 2.1-2.1 6.4-2.1-6.4L3.5 12l6.4-2.1L12 3.5Z" />
+      <path d="M19.2 3.8v2.4M18 5h2.4" />
+    </>
+  ),
+  map: (
+    <>
+      <path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2v-13Z" />
+      <path d="M9 4.5v13M15 6.5v13" />
+    </>
+  ),
+  news: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="3" />
+      <path d="M8 9h8M8 13h8M8 16h5" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M4.5 20c.5-3.6 3.3-5.7 7.5-5.7s7 2.1 7.5 5.7" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10" width="14" height="10" rx="3" />
+      <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10M12 14v2.5" />
+    </>
+  ),
+}
+
+export function Icon({
+  name,
+  size = 20,
+  className,
+}: {
+  name: IconName
+  size?: number
+  className?: string
+}) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {icons[name]}
+    </svg>
+  )
+}

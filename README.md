@@ -8,18 +8,19 @@
 
 ## 当前状态
 
-当前是 **v0.1.0 基础骨架**，已完成：
+当前是 **应用空壳阶段**，已完成：
 
-- React + Vite + TypeScript 前端；
-- Cloudflare Workers API（`/api/v1/health`，会检查 D1 连接）；
-- staging / production 两套 D1 数据库，首个核心表结构已应用到 staging；
+- React + Vite + TypeScript 前端，包含五个主导航：活动、神人榜、地图、资讯、我的；
+- 默认进入地图页；活动、神人榜、资讯分别读取空数据接口并显示空状态；
+- Cloudflare Workers API：`/api/v1/health`、`/api/v1/events`、`/api/v1/news`、`/api/v1/hall`；
+- staging / production 两套 D1 数据库，核心表结构已应用到两套环境，**当前均无种子数据**；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布；
-- GitHub 仓库与基础部署文档。
+- 生产应用已绑定 `log.unitedobs.com`。
 
-staging 已部署并绑定到 `https://staging.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用 staging 自定义域名。
+staging 已部署并绑定到 `https://staging.unitedobs.com`；生产为 `https://log.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用自定义域名。
 
-尚未接入：登录、真实活动数据、地图、评论/投稿等业务功能。下一步会按模块逐步加入。
+尚未接入：登录与权限、地图底图与活动点位、真实活动/资讯数据、打卡、评分、评论、投稿与审核后台。下一步会按模块逐步加入。
 
 ## D1 数据库
 
@@ -43,7 +44,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 - 前端：React 19 + Vite 8 + TypeScript
 - 部署：Cloudflare Workers + Workers Static Assets
 - CLI：Cloudflare `cf` CLI（不使用 Wrangler 配置文件）
-- 数据库：Cloudflare D1（下一步接入）
+- 数据库：Cloudflare D1
 - 仓储：GitHub
 
 ## 本地开发
@@ -126,14 +127,15 @@ united-observation-log/
 ## API 约定
 
 - 统一使用 `/api/v1/...` 前缀；
-- 当前接口：`GET /api/v1/health`；
+- 当前接口：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
+- 活动、资讯与神人榜接口当前返回空数组，前端显示对应空状态；
 - 后续模块：认证、活动、打卡、神人事件、评分、评论、资讯、投稿、审核、管理员；
 - 新增功能优先新增模块和接口，不扰动已有接口契约。
 
 ## 后续计划
 
-1. 创建 staging / production 两个 D1 数据库，加入首个迁移与种子数据；
-2. 迁移活动、地图、资讯与神人榜数据；
-3. 加入登录与权限体系；
-4. 实现打卡、评分、表情、评论、投稿与审核后台；
-5. 已完成 `log.unitedobs.com` 绑定；后续把 `www.unitedobs.com` / 裸域名切换为社群主站，并完成真机测速和上线前检查。
+1. 接入登录与权限体系；
+2. 接入地图底图，并把活动数据落点到地图；
+3. 实现活动录入、打卡、评分、表情、评论与投稿；
+4. 实现内容审核后台与管理员功能；
+5. 把 `www.unitedobs.com` / 裸域名交给后续的社群主站，并完成真机测速和上线前检查。
