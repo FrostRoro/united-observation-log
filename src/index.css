@@ -1,0 +1,44 @@
+:root {
+  font-family:
+    'HarmonyOS Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
+  color: #f1f6ff;
+  background: #060b15;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --text: #f3f8ff;
+  --text-2: #c9d8ee;
+  --muted: #8a9ab5;
+  --cyan: #8feeff;
+  --gold: #ffc56e;
+  --line: rgba(155, 205, 255, 0.13);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #060b15;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(60% 50% at 85% 0%, rgba(130, 115, 255, 0.18), transparent 70%),
+    radial-gradient(55% 55% at 10% 15%, rgba(73, 190, 255, 0.12), transparent 72%),
+    #060b15;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
