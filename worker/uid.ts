@@ -31,10 +31,9 @@ export function uidFromIndex(index: number): string | null {
     if (remaining < blockSize) {
       const numericPart = remaining % digitBase
       const letterPart = Math.floor(remaining / digitBase)
-      return (
-        lettersFor(letterPart, letterCount) +
-        String(numericPart).padStart(digitCount, '0')
-      )
+      const digits =
+        digitCount === 0 ? '' : String(numericPart).padStart(digitCount, '0')
+      return lettersFor(letterPart, letterCount) + digits
     }
     remaining -= blockSize
   }
