@@ -1,0 +1,792 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import '../App.css'
+import './admin.css'
+import { Icon } from '../components/Icon'
+import { ApiError, apiRequest, errorCode } from '../lib/api'
+import { useCollection } from '../lib/useCollection'
+import { useTheme } from '../lib/useTheme'
+import type {
+  AdminEventItem,
+  AdminNewsItem,
+  AdminOverviewCounts,
+  AdminUserItem,
+  MomentSubmissionItem,
+  NewsSubmissionItem,
+  User,
+} from '../types'
+
+type AdminSection = 'overview' | 'events' | 'news' | 'review' | 'users'
+
+const sections: Array<{ key: AdminSection; label: string }> = [
+  { key: 'overview', label: '概览' },
+  { key: 'events', label: '活动' },
+  { key: 'news', label: '资讯' },
+  { key: 'review', label: '审核' },
+  { key: 'users', label: '用户' },
+]
+
+const errorText = (code: string): string => {
+  switch (code) {
+    case 'invalid_credentials':
+      return '邮箱或密码不正确'
+    case 'forbidden':
+      return '此账号没有管理权限'
+    case 'invalid_input':
+      return '请检查填写内容'
+    case 'network_error':
+      return '网络异常，请稍后再试'
+    default:
+      return '操作失败，请稍后再试'
+  }
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
+}
+
+function AdminLogin({
+  onLogin,
+  theme,
+  onToggleTheme,
+}: {
+  onLogin: (user: User) => void
+  theme: 'dark' | 'light'
+  onToggleTheme: () => void
+}) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const payload = await apiRequest<{ ok: boolean; user: User }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      })
+      onLogin(payload.user)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="admin-gate">
+      <header className="admin-gate-top">
+        <div className="admin-brand">
+          <span className="admin-mark" aria-hidden="true">
+            <Icon name="orbit" size={22} />
+          </span>
+          <div>
+            <span className="admin-kicker">UNITED OBSERVATION LOG</span>
+            <strong>管理后台</strong>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+        >
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+        </button>
+      </header>
+
+      <form className="admin-login-card" onSubmit={submit}>
+        <div className="admin-login-title">
+          <Icon name="shield" size={24} />
+          <h1>管理员登录</h1>
+        </div>
+        <label className="field">
+          <span>邮箱</span>
+          <input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>密码</span>
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        <button className="primary-button" type="submit" disabled={busy}>
+          {busy ? '请稍候…' : '登录'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function AdminOverview() {
+  const [counts, setCounts] = useState<AdminOverviewCounts | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; counts: AdminOverviewCounts }>('/api/v1/admin/overview')
+      .then((payload) => {
+        if (!cancelled) setCounts(payload.counts)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorText(errorCode(err)))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (error) return <p className="admin-message admin-message--error">{error}</p>
+  if (!counts) return <p className="admin-message">正在读取…</p>
+
+  const cards: Array<{ label: string; value: number; key: keyof AdminOverviewCounts }> = [
+    { key: 'events', label: '活动', value: counts.events },
+    { key: 'news', label: '资讯', value: counts.news },
+    { key: 'pendingMoments', label: '待审神人榜', value: counts.pendingMoments },
+    { key: 'pendingNews', label: '待审社区动态', value: counts.pendingNews },
+    { key: 'users', label: '用户', value: counts.users },
+  ]
+
+  return (
+    <div className="admin-overview">
+      {cards.map((card) => (
+        <div className="admin-stat" key={card.key}>
+          <span>{card.label}</span>
+          <strong>{card.value}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+interface EventFormState {
+  title: string
+  category: 'official' | 'fan'
+  mode: 'online' | 'offline'
+  city: string
+  venue: string
+  eventDate: string
+  startTime: string
+  endTime: string
+  host: string
+  description: string
+}
+
+const emptyEvent: EventFormState = {
+  title: '',
+  category: 'official',
+  mode: 'offline',
+  city: '',
+  venue: '',
+  eventDate: '',
+  startTime: '',
+  endTime: '',
+  host: '',
+  description: '',
+}
+
+function EventsSection() {
+  const [version, setVersion] = useState(0)
+  const { status, items } = useCollection<AdminEventItem>('/api/v1/admin/events', version)
+  const [form, setForm] = useState<EventFormState>(emptyEvent)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const update = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/v1/admin/events', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      })
+      setForm(emptyEvent)
+      setVersion((current) => current + 1)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="admin-section">
+      <form className="admin-form" onSubmit={submit}>
+        <div className="admin-form-head">
+          <h2>录入活动</h2>
+          <button className="admin-small-button" type="submit" disabled={busy}>
+            <Icon name="plus" size={15} />
+            {busy ? '保存中…' : '保存活动'}
+          </button>
+        </div>
+        <div className="admin-grid">
+          <label className="field admin-field-wide">
+            <span>标题</span>
+            <input
+              value={form.title}
+              onChange={(event) => update('title', event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>类型</span>
+            <select
+              value={form.category}
+              onChange={(event) => update('category', event.target.value as EventFormState['category'])}
+            >
+              <option value="official">官方</option>
+              <option value="fan">同人</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>形式</span>
+            <select
+              value={form.mode}
+              onChange={(event) => update('mode', event.target.value as EventFormState['mode'])}
+            >
+              <option value="offline">线下</option>
+              <option value="online">线上</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>日期</span>
+            <input
+              type="date"
+              value={form.eventDate}
+              onChange={(event) => update('eventDate', event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>开始时间</span>
+            <input
+              type="time"
+              value={form.startTime}
+              onChange={(event) => update('startTime', event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>结束时间</span>
+            <input
+              type="time"
+              value={form.endTime}
+              onChange={(event) => update('endTime', event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>城市</span>
+            <input value={form.city} onChange={(event) => update('city', event.target.value)} />
+          </label>
+          <label className="field">
+            <span>场地</span>
+            <input value={form.venue} onChange={(event) => update('venue', event.target.value)} />
+          </label>
+          <label className="field">
+            <span>主办方</span>
+            <input value={form.host} onChange={(event) => update('host', event.target.value)} />
+          </label>
+          <label className="field admin-field-wide">
+            <span>描述</span>
+            <textarea
+              rows={4}
+              value={form.description}
+              onChange={(event) => update('description', event.target.value)}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+      </form>
+
+      <div className="admin-list-block">
+        <h2>活动列表</h2>
+        {status === 'loading' && <p className="admin-message">正在读取…</p>}
+        {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
+        {status === 'ready' && items.length === 0 && <p className="admin-message">暂无活动</p>}
+        {status === 'ready' && items.length > 0 && (
+          <div className="admin-list">
+            {items.map((item) => (
+              <article className="admin-list-item" key={item.id}>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.event_date} · {item.city || '—'} · {item.category === 'official' ? '官方' : '同人'}
+                  </p>
+                </div>
+                <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface NewsFormState {
+  section: 'activity' | 'community'
+  category: string
+  title: string
+  excerpt: string
+  body: string
+  source: string
+  official: boolean
+  pinned: boolean
+}
+
+const emptyNews: NewsFormState = {
+  section: 'activity',
+  category: '资讯',
+  title: '',
+  excerpt: '',
+  body: '',
+  source: '联合观测站',
+  official: false,
+  pinned: false,
+}
+
+function NewsSection() {
+  const [version, setVersion] = useState(0)
+  const { status, items } = useCollection<AdminNewsItem>('/api/v1/admin/news', version)
+  const [form, setForm] = useState<NewsFormState>(emptyNews)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const update = <K extends keyof NewsFormState>(key: K, value: NewsFormState[K]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/v1/admin/news', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      })
+      setForm(emptyNews)
+      setVersion((current) => current + 1)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="admin-section">
+      <form className="admin-form" onSubmit={submit}>
+        <div className="admin-form-head">
+          <h2>录入资讯</h2>
+          <button className="admin-small-button" type="submit" disabled={busy}>
+            <Icon name="plus" size={15} />
+            {busy ? '保存中…' : '保存资讯'}
+          </button>
+        </div>
+        <div className="admin-grid">
+          <label className="field">
+            <span>栏目</span>
+            <select
+              value={form.section}
+              onChange={(event) => update('section', event.target.value as NewsFormState['section'])}
+            >
+              <option value="activity">活动动态</option>
+              <option value="community">社区动态</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>分类</span>
+            <input value={form.category} onChange={(event) => update('category', event.target.value)} />
+          </label>
+          <label className="field admin-field-wide">
+            <span>标题</span>
+            <input
+              value={form.title}
+              onChange={(event) => update('title', event.target.value)}
+              required
+            />
+          </label>
+          <label className="field admin-field-wide">
+            <span>摘要</span>
+            <input value={form.excerpt} onChange={(event) => update('excerpt', event.target.value)} />
+          </label>
+          <label className="field admin-field-wide">
+            <span>正文</span>
+            <textarea
+              rows={6}
+              value={form.body}
+              onChange={(event) => update('body', event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>来源</span>
+            <input value={form.source} onChange={(event) => update('source', event.target.value)} />
+          </label>
+          <div className="admin-checks">
+            <label>
+              <input
+                type="checkbox"
+                checked={form.official}
+                onChange={(event) => update('official', event.target.checked)}
+              />
+              官方
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={form.pinned}
+                onChange={(event) => update('pinned', event.target.checked)}
+              />
+              置顶
+            </label>
+          </div>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+      </form>
+
+      <div className="admin-list-block">
+        <h2>资讯列表</h2>
+        {status === 'loading' && <p className="admin-message">正在读取…</p>}
+        {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
+        {status === 'ready' && items.length === 0 && <p className="admin-message">暂无资讯</p>}
+        {status === 'ready' && items.length > 0 && (
+          <div className="admin-list">
+            {items.map((item) => (
+              <article className="admin-list-item" key={item.id}>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.section === 'activity' ? '活动动态' : '社区动态'} · {item.source}
+                  </p>
+                </div>
+                <span className="chip">{item.category}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ReviewSection() {
+  const [moment, setMoment] = useState<MomentSubmissionItem[]>([])
+  const [news, setNews] = useState<NewsSubmissionItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  const load = async () => {
+    try {
+      const payload = await apiRequest<{
+        ok: boolean
+        moment: MomentSubmissionItem[]
+        news: NewsSubmissionItem[]
+      }>('/api/v1/admin/submissions')
+      setMoment(payload.moment)
+      setNews(payload.news)
+      setError('')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{
+      ok: boolean
+      moment: MomentSubmissionItem[]
+      news: NewsSubmissionItem[]
+    }>('/api/v1/admin/submissions')
+      .then((payload) => {
+        if (cancelled) return
+        setMoment(payload.moment)
+        setNews(payload.news)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorText(errorCode(err)))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const review = async (kind: 'moment' | 'news', id: string, action: 'approve' | 'reject') => {
+    setBusy(`${kind}:${id}`)
+    setError('')
+    try {
+      await apiRequest(`/api/v1/admin/submissions/${kind}/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      })
+      await load()
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (loading) return <p className="admin-message">正在读取…</p>
+
+  return (
+    <div className="admin-section">
+      {error && <p className="form-error">{error}</p>}
+      <div className="admin-list-block">
+        <h2>神人榜投稿</h2>
+        {moment.length === 0 && <p className="admin-message">暂无待审投稿</p>}
+        {moment.length > 0 && (
+          <div className="admin-list">
+            {moment.map((item) => (
+              <article className="admin-list-item admin-list-item--review" key={item.id}>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.userName} · {item.eventTitle}
+                  </p>
+                  <p className="admin-review-body">{item.body}</p>
+                </div>
+                <div className="admin-review-actions">
+                  <button
+                    type="button"
+                    className="admin-small-button"
+                    onClick={() => review('moment', item.id, 'approve')}
+                    disabled={Boolean(busy)}
+                  >
+                    通过
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--muted"
+                    onClick={() => review('moment', item.id, 'reject')}
+                    disabled={Boolean(busy)}
+                  >
+                    驳回
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="admin-list-block">
+        <h2>社区动态投稿</h2>
+        {news.length === 0 && <p className="admin-message">暂无待审投稿</p>}
+        {news.length > 0 && (
+          <div className="admin-list">
+            {news.map((item) => (
+              <article className="admin-list-item admin-list-item--review" key={item.id}>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.userName} · {item.category}
+                  </p>
+                  <p className="admin-review-body">{item.body}</p>
+                </div>
+                <div className="admin-review-actions">
+                  <button
+                    type="button"
+                    className="admin-small-button"
+                    onClick={() => review('news', item.id, 'approve')}
+                    disabled={Boolean(busy)}
+                  >
+                    通过
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--muted"
+                    onClick={() => review('news', item.id, 'reject')}
+                    disabled={Boolean(busy)}
+                  >
+                    驳回
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function UsersSection() {
+  const { status, items } = useCollection<AdminUserItem>('/api/v1/admin/users')
+
+  return (
+    <div className="admin-section">
+      <div className="admin-list-block">
+        <h2>用户</h2>
+        {status === 'loading' && <p className="admin-message">正在读取…</p>}
+        {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
+        {status === 'ready' && items.length === 0 && <p className="admin-message">暂无用户</p>}
+        {status === 'ready' && items.length > 0 && (
+          <div className="admin-list">
+            {items.map((item) => (
+              <article className="admin-list-item" key={item.uid}>
+                <div>
+                  <h3>
+                    {item.uid} · {item.displayName}
+                  </h3>
+                  <p>{item.email}</p>
+                </div>
+                <span className="chip">{item.role}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
+  const [section, setSection] = useState<AdminSection>('overview')
+  const { theme, toggleTheme } = useTheme()
+
+  return (
+    <div className="admin-dashboard">
+      <header className="admin-topbar">
+        <div className="admin-brand">
+          <span className="admin-mark" aria-hidden="true">
+            <Icon name="orbit" size={22} />
+          </span>
+          <div>
+            <span className="admin-kicker">UNITED OBSERVATION LOG</span>
+            <strong>管理后台</strong>
+          </div>
+        </div>
+        <div className="admin-topbar-actions">
+          <span className="admin-user">
+            {me.uid} · {me.displayName}
+          </span>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onLogout}
+            aria-label="退出登录"
+            title="退出登录"
+          >
+            <Icon name="logout" size={17} />
+          </button>
+        </div>
+      </header>
+
+      <div className="admin-layout">
+        <nav className="admin-nav" aria-label="后台导航">
+          {sections.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`admin-tab${section === item.key ? ' is-active' : ''}`}
+              onClick={() => setSection(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <main className="admin-main">
+          {section === 'overview' && <AdminOverview />}
+          {section === 'events' && <EventsSection />}
+          {section === 'news' && <NewsSection />}
+          {section === 'review' && <ReviewSection />}
+          {section === 'users' && <UsersSection />}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export function AdminApp() {
+  const { theme, toggleTheme } = useTheme()
+  const [me, setMe] = useState<User | null>(null)
+  const [checking, setChecking] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; user: User }>('/api/v1/me')
+      .then((payload) => {
+        if (!cancelled) setMe(payload.user)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled && isUnauthorized(err)) setMe(null)
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const logout = async () => {
+    try {
+      await apiRequest('/api/v1/auth/logout', { method: 'POST' })
+    } finally {
+      setMe(null)
+    }
+  }
+
+  if (checking) {
+    return (
+      <div className="admin-gate">
+        <p className="admin-message">正在读取…</p>
+      </div>
+    )
+  }
+
+  if (!me) {
+    return <AdminLogin onLogin={setMe} theme={theme} onToggleTheme={toggleTheme} />
+  }
+
+  if (me.role !== 'admin' && me.role !== 'moderator') {
+    return (
+      <div className="admin-gate">
+        <div className="admin-login-card">
+          <div className="admin-login-title">
+            <Icon name="shield" size={24} />
+            <h1>无管理权限</h1>
+          </div>
+          <p className="admin-message">当前账号：{me.uid} · {me.displayName}</p>
+          <button className="primary-button" type="button" onClick={logout}>
+            退出登录
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return <AdminDashboard me={me} onLogout={logout} />
+}

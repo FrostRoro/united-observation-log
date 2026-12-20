@@ -1,12 +1,551 @@
-export interface Env {
-  DB: D1Database
+import {
+  clearedSessionCookie,
+  createSession,
+  deleteSession,
+  getSessionUser,
+  hashPassword,
+  isAdmin,
+  isValidEmail,
+  isValidPassword,
+  normalizeEmail,
+  sessionCookie,
+  SESSION_TTL_MS,
+  toPublicUser,
+  verifyPassword,
+  type IdentityRow,
+  type UserRow,
+} from './auth'
+import type { Env } from './env'
+import { json, readJson } from './http'
+import { uidFromIndex } from './uid'
+
+export type { Env }
+
+const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
+const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
+const forbidden = () => json({ ok: false, error: 'forbidden' }, { status: 403 })
+const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status: 400 })
+
+async function requireAdmin(request: Request, env: Env): Promise<{ user: UserRow } | Response> {
+  const user = await getSessionUser(request, env)
+  if (!user) return unauthorized()
+  if (!isAdmin(user)) return forbidden()
+  return { user }
 }
 
-const json = (body: unknown, init?: ResponseInit) =>
-  Response.json(body, {
-    headers: { 'Cache-Control': 'no-store', ...(init?.headers ?? {}) },
-    ...init,
-  })
+function cleanText(value: unknown, maxLength = 5000): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
+async function handleAuth(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const path = url.pathname
+
+  if (path === '/api/v1/auth/providers' && request.method === 'GET') {
+    return json({
+      ok: true,
+      providers: [
+        { id: 'email', label: '邮箱', enabled: true },
+        { id: 'wechat', label: '微信', enabled: false },
+        { id: 'qq', label: 'QQ', enabled: false },
+      ],
+    })
+  }
+
+  if (path === '/api/v1/auth/register') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const body = await readJson<{ email?: unknown; password?: unknown }>(request)
+    const email = normalizeEmail(body?.email)
+    if (!isValidEmail(email)) return json({ ok: false, error: 'invalid_email' }, { status: 400 })
+    if (!isValidPassword(body?.password)) {
+      return json({ ok: false, error: 'invalid_password' }, { status: 400 })
+    }
+
+    const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?')
+      .bind(email)
+      .first<{ id: string }>()
+    if (existing) return json({ ok: false, error: 'email_taken' }, { status: 409 })
+
+    const userCount = await env.DB.prepare('SELECT COUNT(*) AS count FROM users').first<{ count: number }>()
+    const role = (userCount?.count ?? 0) === 0 ? 'admin' : 'user'
+
+    const allocated = await env.DB.prepare(
+      'UPDATE uid_allocator SET next_seq = next_seq + 1 WHERE id = 1 RETURNING next_seq',
+    ).first<{ next_seq: number }>()
+    if (!allocated) return json({ ok: false, error: 'uid_unavailable' }, { status: 500 })
+    const uid = uidFromIndex(allocated.next_seq - 1)
+    if (!uid) return json({ ok: false, error: 'uid_exhausted' }, { status: 409 })
+
+    const passwordHash = await hashPassword(body.password)
+    const displayName = `联合观测者#${uid}`
+    const now = new Date().toISOString()
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO users (id, display_name, email, password_hash, role, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
+        ).bind(uid, displayName, email, passwordHash, role, now, now),
+        env.DB.prepare(
+          `INSERT INTO login_identities (id, user_id, provider, provider_user_id, email, created_at)
+           VALUES (?, ?, 'email', ?, ?, ?)`,
+        ).bind(crypto.randomUUID(), uid, email, email, now),
+      ])
+    } catch (error) {
+      console.error('register insert failed', error)
+      return json({ ok: false, error: 'email_taken' }, { status: 409 })
+    }
+
+    const token = await createSession(env, uid)
+    const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first<UserRow>()
+    if (!user) return json({ ok: false, error: 'registration_failed' }, { status: 500 })
+    return json(
+      { ok: true, user: toPublicUser(user) },
+      { status: 201, headers: { 'Set-Cookie': sessionCookie(request, token, SESSION_TTL_MS / 1000) } },
+    )
+  }
+
+  if (path === '/api/v1/auth/login') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const body = await readJson<{ email?: unknown; password?: unknown }>(request)
+    const email = normalizeEmail(body?.email)
+    if (!email || typeof body?.password !== 'string' || !body.password) return invalidInput()
+
+    const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
+      .bind(email)
+      .first<UserRow>()
+    if (!user || !user.password_hash || user.status !== 'active') {
+      return json({ ok: false, error: 'invalid_credentials' }, { status: 401 })
+    }
+    const valid = await verifyPassword(body.password, user.password_hash)
+    if (!valid) return json({ ok: false, error: 'invalid_credentials' }, { status: 401 })
+
+    const token = await createSession(env, user.id)
+    return json(
+      { ok: true, user: toPublicUser(user) },
+      { headers: { 'Set-Cookie': sessionCookie(request, token, SESSION_TTL_MS / 1000) } },
+    )
+  }
+
+  if (path === '/api/v1/auth/logout') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    await deleteSession(request, env)
+    return json({ ok: true }, { headers: { 'Set-Cookie': clearedSessionCookie(request) } })
+  }
+
+  if (path.startsWith('/api/v1/auth/bind/')) {
+    return json({ ok: false, error: 'provider_not_configured' }, { status: 501 })
+  }
+
+  if (path === '/api/v1/me') {
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+
+    if (request.method === 'GET') {
+      return json({ ok: true, user: toPublicUser(user) })
+    }
+
+    if (request.method === 'PATCH') {
+      const body = await readJson<{ displayName?: unknown; avatarUrl?: unknown }>(request)
+      if (!body) return invalidInput()
+
+      let displayName = user.display_name
+      if (body.displayName !== undefined) {
+        if (typeof body.displayName !== 'string') return invalidInput()
+        displayName = body.displayName.trim()
+        if (displayName.length < 1 || displayName.length > 24) return invalidInput()
+      }
+
+      let avatarUrl = user.avatar_url
+      if (body.avatarUrl !== undefined) {
+        if (body.avatarUrl === null || body.avatarUrl === '') {
+          avatarUrl = null
+        } else if (typeof body.avatarUrl === 'string') {
+          const value = body.avatarUrl.trim()
+          if (value.length > 500) return invalidInput()
+          try {
+            const parsed = new URL(value)
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return invalidInput()
+          } catch {
+            return invalidInput()
+          }
+          avatarUrl = value
+        } else {
+          return invalidInput()
+        }
+      }
+
+      await env.DB.prepare(
+        'UPDATE users SET display_name = ?, avatar_url = ?, updated_at = ? WHERE id = ?',
+      )
+        .bind(displayName, avatarUrl, new Date().toISOString(), user.id)
+        .run()
+      const updated = await env.DB.prepare('SELECT * FROM users WHERE id = ?')
+        .bind(user.id)
+        .first<UserRow>()
+      if (!updated) return json({ ok: false, error: 'not_found' }, { status: 404 })
+      return json({ ok: true, user: toPublicUser(updated) })
+    }
+
+    return methodNotAllowed()
+  }
+
+  if (path === '/api/v1/me/identities' && request.method === 'GET') {
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const result = await env.DB.prepare(
+      'SELECT provider, email, created_at FROM login_identities WHERE user_id = ? ORDER BY created_at ASC',
+    )
+      .bind(user.id)
+      .all<IdentityRow>()
+    return json({
+      ok: true,
+      items: (result.results ?? []).map((item) => ({
+        provider: item.provider,
+        email: item.email,
+        createdAt: item.created_at,
+      })),
+    })
+  }
+
+  return null
+}
+
+async function handleAdmin(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const path = url.pathname
+  if (!path.startsWith('/api/v1/admin/')) return null
+
+  const guard = await requireAdmin(request, env)
+  if (guard instanceof Response) return guard
+
+  if (path === '/api/v1/admin/overview' && request.method === 'GET') {
+    const counts = await env.DB.prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM events) AS events,
+         (SELECT COUNT(*) FROM news_posts) AS news,
+         (SELECT COUNT(*) FROM moment_submissions WHERE status = 'pending') AS pendingMoments,
+         (SELECT COUNT(*) FROM news_submissions WHERE status = 'pending') AS pendingNews,
+         (SELECT COUNT(*) FROM users) AS users`,
+    ).first<{
+      events: number
+      news: number
+      pendingMoments: number
+      pendingNews: number
+      users: number
+    }>()
+    return json({ ok: true, counts: counts ?? { events: 0, news: 0, pendingMoments: 0, pendingNews: 0, users: 0 } })
+  }
+
+  if (path === '/api/v1/admin/events') {
+    if (request.method === 'GET') {
+      const result = await env.DB.prepare(
+        `SELECT * FROM events ORDER BY event_date DESC, created_at DESC`,
+      ).all()
+      const items = result.results ?? []
+      return json({ ok: true, total: items.length, items })
+    }
+    if (request.method === 'POST') {
+      const body = await readJson<Record<string, unknown>>(request)
+      if (!body) return invalidInput()
+      const title = cleanText(body.title, 120)
+      const category = body.category === 'fan' ? 'fan' : body.category === 'official' ? 'official' : null
+      const mode = body.mode === 'online' ? 'online' : body.mode === 'offline' ? 'offline' : null
+      const eventDate = cleanText(body.eventDate, 10)
+      if (!title || !category || !mode || !isIsoDate(eventDate)) return invalidInput()
+
+      const id = crypto.randomUUID()
+      const now = new Date().toISOString()
+      await env.DB.prepare(
+        `INSERT INTO events
+           (id, title, description, category, mode, city, venue, lat, lng, event_date,
+            start_time, end_time, timezone, host, attendees, published, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      )
+        .bind(
+          id,
+          title,
+          cleanText(body.description, 5000),
+          category,
+          mode,
+          cleanText(body.city, 60) || null,
+          cleanText(body.venue, 120) || null,
+          typeof body.lat === 'number' && Number.isFinite(body.lat) ? body.lat : null,
+          typeof body.lng === 'number' && Number.isFinite(body.lng) ? body.lng : null,
+          eventDate,
+          cleanText(body.startTime, 5),
+          cleanText(body.endTime, 5),
+          cleanText(body.timezone, 20) || 'CST',
+          cleanText(body.host, 120),
+          typeof body.attendees === 'number' && Number.isFinite(body.attendees) ? body.attendees : 0,
+          now,
+          now,
+        )
+        .run()
+      const item = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first()
+      return json({ ok: true, item }, { status: 201 })
+    }
+    return methodNotAllowed()
+  }
+
+  if (path === '/api/v1/admin/news') {
+    if (request.method === 'GET') {
+      const result = await env.DB.prepare(
+        'SELECT * FROM news_posts ORDER BY created_at DESC',
+      ).all()
+      const items = result.results ?? []
+      return json({ ok: true, total: items.length, items })
+    }
+    if (request.method === 'POST') {
+      const body = await readJson<Record<string, unknown>>(request)
+      if (!body) return invalidInput()
+      const section = body.section === 'community' ? 'community' : body.section === 'activity' ? 'activity' : null
+      const title = cleanText(body.title, 160)
+      if (!section || !title) return invalidInput()
+
+      const id = crypto.randomUUID()
+      const now = new Date().toISOString()
+      await env.DB.prepare(
+        `INSERT INTO news_posts
+           (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
+      )
+        .bind(
+          id,
+          section,
+          cleanText(body.category, 40) || '资讯',
+          title,
+          cleanText(body.excerpt, 300),
+          cleanText(body.body, 20000),
+          cleanText(body.source, 120) || '联合观测站',
+          body.official ? 1 : 0,
+          body.pinned ? 1 : 0,
+          cleanText(body.publishedAt, 40) || now,
+          now,
+          now,
+        )
+        .run()
+      const item = await env.DB.prepare('SELECT * FROM news_posts WHERE id = ?').bind(id).first()
+      return json({ ok: true, item }, { status: 201 })
+    }
+    return methodNotAllowed()
+  }
+
+  if (path === '/api/v1/admin/submissions' && request.method === 'GET') {
+    const momentResult = await env.DB.prepare(
+      `SELECT ms.id, ms.user_id, ms.event_id, ms.title, ms.body, ms.tag, ms.anonymous, ms.status,
+              ms.created_at, e.title AS eventTitle, u.display_name AS userName
+         FROM moment_submissions ms
+         JOIN events e ON e.id = ms.event_id
+         JOIN users u ON u.id = ms.user_id
+        WHERE ms.status = 'pending'
+        ORDER BY ms.created_at ASC`,
+    ).all()
+    const newsResult = await env.DB.prepare(
+      `SELECT ns.id, ns.user_id, ns.category, ns.title, ns.body, ns.status, ns.created_at,
+              u.display_name AS userName
+         FROM news_submissions ns
+         JOIN users u ON u.id = ns.user_id
+        WHERE ns.status = 'pending'
+        ORDER BY ns.created_at ASC`,
+    ).all()
+    return json({
+      ok: true,
+      moment: momentResult.results ?? [],
+      news: newsResult.results ?? [],
+    })
+  }
+
+  const reviewMatch = path.match(/^\/api\/v1\/admin\/submissions\/(moment|news)\/([^/]+)\/review$/)
+  if (reviewMatch && request.method === 'POST') {
+    const kind = reviewMatch[1]
+    const id = decodeURIComponent(reviewMatch[2])
+    const body = await readJson<{ action?: unknown; note?: unknown }>(request)
+    const action = body?.action === 'approve' ? 'approve' : body?.action === 'reject' ? 'reject' : null
+    if (!action) return invalidInput()
+    const note = cleanText(body?.note, 500) || null
+    const reviewerId = guard.user.id
+    const now = new Date().toISOString()
+
+    if (kind === 'moment') {
+      const submission = await env.DB.prepare(
+        'SELECT * FROM moment_submissions WHERE id = ?',
+      )
+        .bind(id)
+        .first<{
+          id: string
+          user_id: string
+          event_id: string
+          title: string
+          body: string
+          tag: string
+          status: string
+        }>()
+      if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
+      if (submission.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
+
+      if (action === 'approve') {
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO moment_entries
+               (id, event_id, author_id, title, detail, protagonist, protagonist_note, tag, score, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, '', '', ?, 0, 'published', ?, ?)`,
+          ).bind(
+            crypto.randomUUID(),
+            submission.event_id,
+            submission.user_id,
+            submission.title,
+            submission.body,
+            submission.tag,
+            now,
+            now,
+          ),
+          env.DB.prepare(
+            `UPDATE moment_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
+              WHERE id = ? AND status = 'pending'`,
+          ).bind(now, reviewerId, note, id),
+        ])
+      } else {
+        await env.DB.prepare(
+          `UPDATE moment_submissions SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, review_note = ?
+            WHERE id = ? AND status = 'pending'`,
+        )
+          .bind(now, reviewerId, note, id)
+          .run()
+      }
+      return json({ ok: true })
+    }
+
+    const submission = await env.DB.prepare('SELECT * FROM news_submissions WHERE id = ?')
+      .bind(id)
+      .first<{ id: string; user_id: string; category: string; title: string; body: string; status: string }>()
+    if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    if (submission.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
+
+    if (action === 'approve') {
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO news_posts
+             (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at)
+           VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?)`,
+        ).bind(
+          crypto.randomUUID(),
+          submission.category,
+          submission.title,
+          submission.body.slice(0, 120),
+          submission.body,
+          now,
+          now,
+          now,
+        ),
+        env.DB.prepare(
+          `UPDATE news_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
+            WHERE id = ? AND status = 'pending'`,
+        ).bind(now, reviewerId, note, id),
+      ])
+    } else {
+      await env.DB.prepare(
+        `UPDATE news_submissions SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, review_note = ?
+          WHERE id = ? AND status = 'pending'`,
+      )
+        .bind(now, reviewerId, note, id)
+        .run()
+    }
+    return json({ ok: true })
+  }
+
+  if (path === '/api/v1/admin/users' && request.method === 'GET') {
+    if (guard.user.role !== 'admin') return forbidden()
+    const result = await env.DB.prepare(
+      `SELECT id, display_name, email, role, status, created_at
+         FROM users
+        ORDER BY created_at ASC`,
+    ).all<{
+      id: string
+      display_name: string
+      email: string | null
+      role: string
+      status: string
+      created_at: string
+    }>()
+    return json({
+      ok: true,
+      items: (result.results ?? []).map((row) => ({
+        uid: `#${row.id}`,
+        displayName: row.display_name,
+        email: row.email,
+        role: row.role,
+        status: row.status,
+        createdAt: row.created_at,
+      })),
+    })
+  }
+
+  return json({ ok: false, error: 'not_found' }, { status: 404 })
+}
+
+async function handleReadApi(request: Request, env: Env, url: URL): Promise<Response | null> {
+  if (request.method !== 'GET') return null
+
+  if (url.pathname === '/api/v1/events') {
+    const result = await env.DB.prepare(
+      `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
+              start_time, end_time, timezone, host, attendees
+         FROM events
+        WHERE published = 1
+        ORDER BY event_date ASC, start_time ASC`,
+    ).all()
+    const items = result.results ?? []
+    return json({ ok: true, total: items.length, items })
+  }
+
+  if (url.pathname === '/api/v1/news') {
+    const section = url.searchParams.get('section') === 'community' ? 'community' : 'activity'
+    const result = await env.DB.prepare(
+      `SELECT id, section, category, title, excerpt, source, official, pinned, published_at
+         FROM news_posts
+        WHERE status = 'published' AND section = ?
+        ORDER BY pinned DESC, published_at DESC
+        LIMIT 50`,
+    )
+      .bind(section)
+      .all()
+    const items = result.results ?? []
+    return json({ ok: true, section, total: items.length, items })
+  }
+
+  if (url.pathname === '/api/v1/hall') {
+    const result = await env.DB.prepare(
+      `SELECT m.id, m.event_id AS eventId, m.title, m.tag, m.score,
+              m.protagonist, m.protagonist_note AS protagonistNote,
+              e.title AS eventTitle, e.event_date AS eventDate
+         FROM moment_entries m
+         JOIN events e ON e.id = m.event_id
+        WHERE m.status = 'published'
+        ORDER BY m.score DESC, m.created_at DESC
+        LIMIT 100`,
+    ).all()
+    const items = result.results ?? []
+    return json({ ok: true, total: items.length, items })
+  }
+
+  return null
+}
+
+async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
+  const authResponse = await handleAuth(request, env, url)
+  if (authResponse) return authResponse
+
+  const adminResponse = await handleAdmin(request, env, url)
+  if (adminResponse) return adminResponse
+
+  const readResponse = await handleReadApi(request, env, url)
+  if (readResponse) return readResponse
+
+  return json({ ok: false, error: 'not_found' }, { status: 404 })
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -30,59 +569,13 @@ export default {
       })
     }
 
-    if (request.method !== 'GET') {
-      return json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
-    }
-
-    try {
-      if (url.pathname === '/api/v1/events') {
-        const result = await env.DB.prepare(
-          `SELECT id, title, category, mode, city, venue, event_date, start_time, end_time,
-                  timezone, host, attendees
-             FROM events
-            WHERE published = 1
-            ORDER BY event_date ASC, start_time ASC`,
-        ).all()
-        const items = result.results ?? []
-        return json({ ok: true, total: items.length, items })
-      }
-
-      if (url.pathname === '/api/v1/news') {
-        const section = url.searchParams.get('section') === 'community' ? 'community' : 'activity'
-        const result = await env.DB.prepare(
-          `SELECT id, section, category, title, excerpt, source, official, pinned, published_at
-             FROM news_posts
-            WHERE status = 'published' AND section = ?
-            ORDER BY pinned DESC, published_at DESC
-            LIMIT 50`,
-        )
-          .bind(section)
-          .all()
-        const items = result.results ?? []
-        return json({ ok: true, section, total: items.length, items })
-      }
-
-      if (url.pathname === '/api/v1/hall') {
-        const result = await env.DB.prepare(
-          `SELECT m.id, m.event_id AS eventId, m.title, m.tag, m.score,
-                  m.protagonist, m.protagonist_note AS protagonistNote,
-                  e.title AS eventTitle, e.event_date AS eventDate
-             FROM moment_entries m
-             JOIN events e ON e.id = m.event_id
-            WHERE m.status = 'published'
-            ORDER BY m.score DESC, m.created_at DESC
-            LIMIT 100`,
-        ).all()
-        const items = result.results ?? []
-        return json({ ok: true, total: items.length, items })
-      }
-    } catch (error) {
-      console.error('api query failed', error)
-      return json({ ok: false, error: 'database_unavailable' }, { status: 500 })
-    }
-
     if (url.pathname.startsWith('/api/')) {
-      return json({ ok: false, error: 'not_found' }, { status: 404 })
+      try {
+        return await handleApi(request, env, url)
+      } catch (error) {
+        console.error('api request failed', error)
+        return json({ ok: false, error: 'internal_error' }, { status: 500 })
+      }
     }
 
     return new Response('Not Found', { status: 404 })

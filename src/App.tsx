@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { Icon, type IconName } from './components/Icon'
+import { useTheme } from './lib/useTheme'
 import { ActivitiesPage } from './pages/ActivitiesPage'
 import { HallPage } from './pages/HallPage'
 import { MapPage } from './pages/MapPage'
@@ -25,6 +26,7 @@ function tabFromHash(): TabKey {
 
 function App() {
   const [tab, setTab] = useState<TabKey>(() => tabFromHash())
+  const { theme, toggleTheme } = useTheme()
 
   useEffect(() => {
     const onHashChange = () => setTab(tabFromHash())
@@ -49,7 +51,18 @@ function App() {
             <strong>联合观测日志</strong>
           </div>
         </div>
-        <span className="fan-badge">非官方粉丝项目</span>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+            title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+          </button>
+          <span className="fan-badge">非官方粉丝项目</span>
+        </div>
       </header>
 
       <main className="app-main">

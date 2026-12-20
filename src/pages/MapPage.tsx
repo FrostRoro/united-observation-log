@@ -8,8 +8,6 @@ export function MapPage() {
         <div className="map-empty">
           <p className="page-eyebrow">OBSERVATION MAP</p>
           <h1>地图还没有被点亮</h1>
-          <p>活动数据接入后，线下观测点会出现在这里。</p>
-          <span className="empty-hint">当前为空白上线阶段</span>
         </div>
       </div>
     </section>

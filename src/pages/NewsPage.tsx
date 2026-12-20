@@ -6,19 +6,9 @@ import type { NewsItem } from '../types'
 
 type NewsSection = 'activity' | 'community'
 
-const sections: Array<{ key: NewsSection; label: string; emptyTitle: string; emptyText: string }> = [
-  {
-    key: 'activity',
-    label: '活动动态',
-    emptyTitle: '还没有活动动态',
-    emptyText: '官方公告、活动预告与现场记录会出现在这里。',
-  },
-  {
-    key: 'community',
-    label: '社区动态',
-    emptyTitle: '还没有社区动态',
-    emptyText: '来自观测者的新闻线索与社区投稿会出现在这里。',
-  },
+const sections: Array<{ key: NewsSection; label: string; emptyTitle: string }> = [
+  { key: 'activity', label: '活动动态', emptyTitle: '还没有活动动态' },
+  { key: 'community', label: '社区动态', emptyTitle: '还没有社区动态' },
 ]
 
 export function NewsPage() {
@@ -28,11 +18,7 @@ export function NewsPage() {
 
   return (
     <section className="page">
-      <PageHeader
-        eyebrow="TRANSMISSIONS"
-        title="资讯"
-        subtitle="活动动态与社区动态，分别接收来自官方和观测者的信号。"
-      />
+      <PageHeader eyebrow="TRANSMISSIONS" title="资讯" />
 
       <div className="segmented" role="tablist" aria-label="资讯分类">
         {sections.map((item) => (
@@ -49,23 +35,12 @@ export function NewsPage() {
         ))}
       </div>
 
-      {status === 'loading' && <p className="loading-line">正在读取资讯…</p>}
+      {status === 'loading' && <p className="loading-line">正在读取…</p>}
 
-      {status === 'error' && (
-        <EmptyState
-          icon="news"
-          title="资讯暂时无法读取"
-          description="数据服务没有响应，请稍后再试。"
-        />
-      )}
+      {status === 'error' && <EmptyState icon="news" title="暂时无法读取" />}
 
       {status === 'ready' && items.length === 0 && (
-        <EmptyState
-          icon="news"
-          title={activeSection.emptyTitle}
-          description={activeSection.emptyText}
-          hint="当前没有已发布的内容"
-        />
+        <EmptyState icon="news" title={activeSection.emptyTitle} />
       )}
 
       {status === 'ready' && items.length > 0 && (

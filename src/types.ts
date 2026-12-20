@@ -1,12 +1,32 @@
 export type TabKey = 'activities' | 'hall' | 'map' | 'news' | 'profile'
 
+export type UserRole = 'user' | 'moderator' | 'admin'
+
+export interface User {
+  uid: string
+  displayName: string
+  email: string | null
+  avatarUrl: string | null
+  role: UserRole
+  createdAt: string
+}
+
+export interface Identity {
+  provider: string
+  email: string | null
+  createdAt: string
+}
+
 export interface EventItem {
   id: string
   title: string
+  description?: string
   category: 'official' | 'fan'
   mode: 'online' | 'offline'
   city: string | null
   venue: string | null
+  lat?: number | null
+  lng?: number | null
   event_date: string
   start_time: string
   end_time: string
@@ -37,4 +57,77 @@ export interface HallItem {
   protagonistNote: string
   eventTitle: string
   eventDate: string
+}
+
+export interface AdminEventItem {
+  id: string
+  title: string
+  description: string
+  category: 'official' | 'fan'
+  mode: 'online' | 'offline'
+  city: string | null
+  venue: string | null
+  event_date: string
+  start_time: string
+  end_time: string
+  host: string
+  published: number
+  created_at: string
+}
+
+export interface AdminNewsItem {
+  id: string
+  section: 'activity' | 'community'
+  category: string
+  title: string
+  excerpt: string
+  body: string
+  source: string
+  official: number
+  pinned: number
+  status: string
+  published_at: string
+  created_at: string
+}
+
+export interface MomentSubmissionItem {
+  id: string
+  user_id: string
+  event_id: string
+  title: string
+  body: string
+  tag: string
+  anonymous: number
+  status: string
+  created_at: string
+  eventTitle: string
+  userName: string
+}
+
+export interface NewsSubmissionItem {
+  id: string
+  user_id: string
+  category: string
+  title: string
+  body: string
+  status: string
+  created_at: string
+  userName: string
+}
+
+export interface AdminOverviewCounts {
+  events: number
+  news: number
+  pendingMoments: number
+  pendingNews: number
+  users: number
+}
+
+export interface AdminUserItem {
+  uid: string
+  displayName: string
+  email: string | null
+  role: UserRole
+  status: string
+  createdAt: string
 }

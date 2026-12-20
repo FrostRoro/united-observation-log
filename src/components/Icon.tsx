@@ -1,6 +1,20 @@
 import type { ReactNode } from 'react'
 
-export type IconName = 'calendar' | 'orbit' | 'spark' | 'map' | 'news' | 'user' | 'lock'
+export type IconName =
+  | 'calendar'
+  | 'orbit'
+  | 'spark'
+  | 'map'
+  | 'news'
+  | 'user'
+  | 'lock'
+  | 'sun'
+  | 'moon'
+  | 'logout'
+  | 'plus'
+  | 'check'
+  | 'close'
+  | 'shield'
 
 const icons: Record<IconName, ReactNode> = {
   calendar: (
@@ -45,6 +59,32 @@ const icons: Record<IconName, ReactNode> = {
     <>
       <rect x="5" y="10" width="14" height="10" rx="3" />
       <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10M12 14v2.5" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
+    </>
+  ),
+  moon: (
+    <>
+      <path d="M20 15.2A8.5 8.5 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2Z" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+      <path d="M9 12h11M16 8l4 4-4 4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5l4.2 4L19 7" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  shield: (
+    <>
+      <path d="M12 3l7 2.7v5.6c0 4.3-2.8 7.6-7 9.4-4.2-1.8-7-5.1-7-9.4V5.7L12 3Z" />
+      <path d="M8.7 12l2.1 2.1 4.4-4.4" />
     </>
   ),
 }

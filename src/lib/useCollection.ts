@@ -12,7 +12,7 @@ interface CollectionState<T> {
   items: T[]
 }
 
-export function useCollection<T>(path: string): LoadState<T> {
+export function useCollection<T>(path: string, reloadKey = 0): LoadState<T> {
   const [state, setState] = useState<CollectionState<T>>({
     path,
     status: 'loading',
@@ -36,7 +36,7 @@ export function useCollection<T>(path: string): LoadState<T> {
       cancelled = true
       controller.abort()
     }
-  }, [path])
+  }, [path, reloadKey])
 
   if (state.path !== path) {
     return { status: 'loading', items: [] }

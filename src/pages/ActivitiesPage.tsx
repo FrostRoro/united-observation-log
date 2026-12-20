@@ -8,30 +8,13 @@ export function ActivitiesPage() {
 
   return (
     <section className="page">
-      <PageHeader
-        eyebrow="ACTIVITIES"
-        title="活动"
-        subtitle="线下与线上的观测活动会记录在这里。"
-      />
+      <PageHeader eyebrow="ACTIVITIES" title="活动" />
 
-      {status === 'loading' && <p className="loading-line">正在读取活动…</p>}
+      {status === 'loading' && <p className="loading-line">正在读取…</p>}
 
-      {status === 'error' && (
-        <EmptyState
-          icon="calendar"
-          title="活动暂时无法读取"
-          description="数据服务没有响应，请稍后再试。"
-        />
-      )}
+      {status === 'error' && <EmptyState icon="calendar" title="暂时无法读取" />}
 
-      {status === 'ready' && items.length === 0 && (
-        <EmptyState
-          icon="calendar"
-          title="还没有活动"
-          description="第一批活动录入后，会在这里出现时间、地点与参与方式。"
-          hint="当前为空白上线阶段"
-        />
-      )}
+      {status === 'ready' && items.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
 
       {status === 'ready' && items.length > 0 && (
         <div className="simple-list">

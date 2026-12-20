@@ -1,4 +1,6 @@
-:root {
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
   font-family:
     'HarmonyOS Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
     sans-serif;
@@ -7,13 +9,86 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+
   --text: #f3f8ff;
   --text-2: #c9d8ee;
   --muted: #8a9ab5;
   --cyan: #8feeff;
   --gold: #ffc56e;
-  --violet: #b8adff;
+  --accent-2: #c7b7ff;
   --line: rgba(155, 205, 255, 0.13);
+  --line-strong: rgba(142, 238, 255, 0.24);
+  --bg: #050912;
+  --bg-glow-1: rgba(113, 102, 255, 0.16);
+  --bg-glow-2: rgba(55, 161, 224, 0.12);
+  --app-bg:
+    radial-gradient(90% 38% at 50% 0%, rgba(47, 100, 158, 0.26), transparent 75%),
+    linear-gradient(180deg, #0a1425 0%, #070d19 58%, #050912 100%);
+  --surface: rgba(15, 25, 44, 0.6);
+  --surface-strong: rgba(18, 31, 54, 0.55);
+  --surface-soft: rgba(8, 14, 26, 0.38);
+  --nav-bg: rgba(6, 11, 20, 0.86);
+  --nav-ring: rgba(7, 16, 29, 0.95);
+  --map-bg:
+    radial-gradient(circle at 50% 38%, rgba(45, 92, 148, 0.3), transparent 45%),
+    linear-gradient(180deg, #0b1729 0%, #060b14 76%);
+  --map-glow: rgba(142, 238, 255, 0.16);
+  --orbit-line: rgba(142, 238, 255, 0.13);
+  --badge-bg: rgba(255, 255, 255, 0.025);
+  --chip-bg: rgba(142, 238, 255, 0.08);
+  --chip-line: rgba(142, 238, 255, 0.16);
+  --input-bg: rgba(8, 15, 29, 0.7);
+  --brand-grad: linear-gradient(135deg, #8feeff, #c7b7ff);
+  --button-grad: linear-gradient(135deg, #8feeff, #c7b7ff);
+  --brand-ink: #06111d;
+  --accent-ink: #06111d;
+  --error: #ff9db8;
+  --success: #7ff0c4;
+  --star-opacity: 0.65;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  color: #102033;
+  background: #edf3fa;
+
+  --text: #102033;
+  --text-2: #33475f;
+  --muted: #63748c;
+  --cyan: #087ea4;
+  --gold: #9a6400;
+  --accent-2: #6b5bd2;
+  --line: rgba(21, 58, 92, 0.14);
+  --line-strong: rgba(8, 126, 164, 0.24);
+  --bg: #edf3fa;
+  --bg-glow-1: rgba(115, 132, 255, 0.14);
+  --bg-glow-2: rgba(76, 175, 220, 0.14);
+  --app-bg:
+    radial-gradient(90% 38% at 50% 0%, rgba(126, 184, 240, 0.28), transparent 75%),
+    linear-gradient(180deg, #f9fbff 0%, #eff4fb 58%, #e9eff7 100%);
+  --surface: rgba(255, 255, 255, 0.74);
+  --surface-strong: rgba(255, 255, 255, 0.84);
+  --surface-soft: rgba(255, 255, 255, 0.52);
+  --nav-bg: rgba(255, 255, 255, 0.88);
+  --nav-ring: rgba(255, 255, 255, 0.92);
+  --map-bg:
+    radial-gradient(circle at 50% 38%, rgba(120, 184, 238, 0.3), transparent 45%),
+    linear-gradient(180deg, #edf6ff 0%, #dce9f7 76%);
+  --map-glow: rgba(8, 126, 164, 0.14);
+  --orbit-line: rgba(8, 126, 164, 0.18);
+  --badge-bg: rgba(255, 255, 255, 0.55);
+  --chip-bg: rgba(8, 126, 164, 0.08);
+  --chip-line: rgba(8, 126, 164, 0.18);
+  --input-bg: rgba(255, 255, 255, 0.78);
+  --brand-grad: linear-gradient(135deg, #4bb9dd, #8e7fe0);
+  --button-grad: linear-gradient(135deg, #0b8db3, #6b5bd2);
+  --brand-ink: #06111d;
+  --accent-ink: #ffffff;
+  --error: #c33b5c;
+  --success: #10855f;
+  --star-opacity: 0.26;
+  --shadow: 0 24px 60px rgba(35, 64, 98, 0.14);
 }
 
 * {
@@ -21,7 +96,7 @@
 }
 
 html {
-  background: #050912;
+  background: var(--bg);
 }
 
 body {
@@ -30,9 +105,9 @@ body {
   min-height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(65% 55% at 85% 0%, rgba(113, 102, 255, 0.16), transparent 70%),
-    radial-gradient(55% 55% at 8% 18%, rgba(55, 161, 224, 0.12), transparent 72%),
-    #050912;
+    radial-gradient(65% 55% at 85% 0%, var(--bg-glow-1), transparent 70%),
+    radial-gradient(55% 55% at 8% 18%, var(--bg-glow-2), transparent 72%),
+    var(--bg);
 }
 
 body::before {
@@ -40,7 +115,7 @@ body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: var(--star-opacity);
   background-image:
     radial-gradient(1px 1px at 8% 12%, rgba(255, 255, 255, 0.55), transparent),
     radial-gradient(1px 1px at 27% 34%, rgba(255, 255, 255, 0.36), transparent),
@@ -56,6 +131,15 @@ textarea {
   font: inherit;
 }
 
+button {
+  color: inherit;
+}
+
 a {
   color: inherit;
+}
+
+::selection {
+  color: var(--accent-ink);
+  background: var(--cyan);
 }

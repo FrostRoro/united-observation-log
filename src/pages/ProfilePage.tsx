@@ -1,53 +1,264 @@
+import { useEffect, useState, type FormEvent } from 'react'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
+import { ApiError, apiRequest, errorCode } from '../lib/api'
+import type { User } from '../types'
+
+type AuthMode = 'login' | 'register'
+
+const errorText = (code: string): string => {
+  switch (code) {
+    case 'invalid_credentials':
+      return '邮箱或密码不正确'
+    case 'email_taken':
+      return '该邮箱已注册'
+    case 'invalid_email':
+      return '邮箱格式不正确'
+    case 'invalid_password':
+      return '密码需要 8 到 128 位'
+    case 'invalid_input':
+      return '请检查填写内容'
+    case 'network_error':
+      return '网络异常，请稍后再试'
+    default:
+      return '操作失败，请稍后再试'
+  }
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
+}
 
 export function ProfilePage() {
+  const [user, setUser] = useState<User | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [mode, setMode] = useState<AuthMode>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; user: User }>('/api/v1/me')
+      .then((payload) => {
+        if (cancelled) return
+        setUser(payload.user)
+        setDisplayName(payload.user.displayName)
+        setAvatarUrl(payload.user.avatarUrl ?? '')
+      })
+      .catch((err: unknown) => {
+        if (cancelled || isUnauthorized(err)) return
+        setError(errorText(errorCode(err)))
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const payload = await apiRequest<{ ok: boolean; user: User }>(
+        mode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register',
+        { method: 'POST', body: JSON.stringify({ email, password }) },
+      )
+      setUser(payload.user)
+      setDisplayName(payload.user.displayName)
+      setAvatarUrl(payload.user.avatarUrl ?? '')
+      setPassword('')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setSaved(false)
+    try {
+      const payload = await apiRequest<{ ok: boolean; user: User }>('/api/v1/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName, avatarUrl }),
+      })
+      setUser(payload.user)
+      setDisplayName(payload.user.displayName)
+      setAvatarUrl(payload.user.avatarUrl ?? '')
+      setSaved(true)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const logout = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest<{ ok: boolean }>('/api/v1/auth/logout', { method: 'POST' })
+      setUser(null)
+      setMode('login')
+      setEmail('')
+      setPassword('')
+      setSaved(false)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (checking) {
+    return (
+      <section className="page">
+        <PageHeader eyebrow="MY LOG" title="我的" />
+        <p className="loading-line">正在读取…</p>
+      </section>
+    )
+  }
+
+  if (!user) {
+    return (
+      <section className="page profile-page">
+        <PageHeader eyebrow="MY LOG" title="我的" />
+
+        <div className="segmented" role="tablist" aria-label="账号">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            className={mode === 'login' ? 'is-active' : ''}
+            onClick={() => {
+              setMode('login')
+              setError('')
+            }}
+          >
+            登录
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            className={mode === 'register' ? 'is-active' : ''}
+            onClick={() => {
+              setMode('register')
+              setError('')
+            }}
+          >
+            注册
+          </button>
+        </div>
+
+        <form className="auth-card" onSubmit={submitAuth}>
+          <label className="field">
+            <span>邮箱</span>
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>密码</span>
+            <input
+              type="password"
+              name="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          </label>
+          {error && <p className="form-error">{error}</p>}
+          <button className="primary-button" type="submit" disabled={busy}>
+            {busy ? '请稍候…' : mode === 'login' ? '登录' : '注册'}
+          </button>
+        </form>
+      </section>
+    )
+  }
+
+  const initial = user.displayName.trim().slice(0, 1).toUpperCase() || '观'
+
   return (
     <section className="page profile-page">
-      <PageHeader
-        eyebrow="MY LOG"
-        title="我的"
-        subtitle="记录从这里开始。"
-      />
+      <PageHeader eyebrow="MY LOG" title="我的" />
 
       <div className="profile-card">
-        <div className="profile-avatar" aria-hidden="true">
-          <Icon name="user" size={28} />
+        {user.avatarUrl ? (
+          <img className="profile-avatar profile-avatar--image" src={user.avatarUrl} alt="" />
+        ) : (
+          <div className="profile-avatar" aria-hidden="true">
+            {initial}
+          </div>
+        )}
+        <div className="profile-main">
+          <p className="profile-uid">{user.uid}</p>
+          <h2>{user.displayName}</h2>
+          <p className="profile-email">{user.email}</p>
         </div>
-        <div>
-          <p className="profile-kicker">GUEST OBSERVER</p>
-          <h2>未登录</h2>
-          <p className="profile-copy">登录后可以保存观测记录、评分和投稿。</p>
-        </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={logout}
+          disabled={busy}
+          aria-label="退出登录"
+          title="退出登录"
+        >
+          <Icon name="logout" size={17} />
+        </button>
       </div>
 
-      <div className="profile-features">
-        <div className="profile-feature">
-          <span className="profile-feature-icon">
-            <Icon name="calendar" size={18} />
-          </span>
-          <div>
-            <h3>我的观测记录</h3>
-            <p>参与过的活动会保存在这里。</p>
-          </div>
-          <span className="chip chip--muted">未开放</span>
-        </div>
-        <div className="profile-feature">
-          <span className="profile-feature-icon">
-            <Icon name="spark" size={18} />
-          </span>
-          <div>
-            <h3>我的评分与投稿</h3>
-            <p>评分、评论和神人榜投稿会汇总在这里。</p>
-          </div>
-          <span className="chip chip--muted">未开放</span>
-        </div>
-      </div>
-
-      <button className="primary-button" type="button" disabled>
-        <Icon name="lock" size={16} />
-        登录功能即将接入
-      </button>
+      <form className="auth-card" onSubmit={saveProfile}>
+        <label className="field">
+          <span>昵称</span>
+          <input
+            type="text"
+            value={displayName}
+            onChange={(event) => {
+              setDisplayName(event.target.value)
+              setSaved(false)
+            }}
+            maxLength={24}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>头像地址</span>
+          <input
+            type="url"
+            value={avatarUrl}
+            onChange={(event) => {
+              setAvatarUrl(event.target.value)
+              setSaved(false)
+            }}
+            placeholder="https://…"
+            maxLength={500}
+          />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        {saved && <p className="form-success">已保存</p>}
+        <button className="primary-button" type="submit" disabled={busy}>
+          {busy ? '请稍候…' : '保存资料'}
+        </button>
+      </form>
 
       <footer className="app-footer">
         <span>开发与运营：神椿市联合观测站</span>
