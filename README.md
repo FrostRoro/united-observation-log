@@ -9,12 +9,32 @@
 当前是 **v0.1.0 基础骨架**，已完成：
 
 - React + Vite + TypeScript 前端；
-- Cloudflare Workers API（当前提供 `/api/v1/health`）；
-- `cf` CLI 工程配置，staging / production 两种模式；
+- Cloudflare Workers API（`/api/v1/health`，会检查 D1 连接）；
+- staging / production 两套 D1 数据库，首个核心表结构已应用到 staging；
+- `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布；
 - GitHub 仓库与基础部署文档。
 
-尚未接入：D1 数据库、登录、真实活动数据、地图、评论/投稿等业务功能。下一步会按模块逐步加入。
+staging 已部署到 `https://united-observation-log-staging.frost-roro.workers.dev`。注意：`workers.dev` 在中国大陆网络下可能无法访问，正式验收需要绑定 `staging.unitedobs.cn`。
+
+尚未接入：登录、真实活动数据、地图、评论/投稿等业务功能。下一步会按模块逐步加入。
+
+## D1 数据库
+
+| 环境 | 数据库名 | 数据库 ID |
+| --- | --- | --- |
+| staging | `unitedobs-staging` | `5ff45b42-bc0a-4859-b13e-3462c6a7ee55` |
+| production | `unitedobs-prod` | `31aff899-dcff-40b9-b72b-9c29591846d6` |
+
+迁移文件在 `migrations/`。常用命令：
+
+```bash
+cf d1 migrations create add_some_table
+cf d1 migrations apply 5ff45b42-bc0a-4859-b13e-3462c6a7ee55   # staging
+cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
+```
+
+生产迁移前应先备份，并确认已在 staging 验证通过。`.github/workflows/deploy-*.yml` 会在部署前执行对应环境的迁移。
 
 ## 技术栈
 

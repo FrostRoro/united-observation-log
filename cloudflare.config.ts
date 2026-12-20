@@ -1,4 +1,7 @@
-import { defineConfig } from 'cf/config'
+import { bindings, defineConfig } from 'cf/config'
+
+const stagingDatabaseId = '5ff45b42-bc0a-4859-b13e-3462c6a7ee55'
+const productionDatabaseId = '31aff899-dcff-40b9-b72b-9c29591846d6'
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
@@ -13,6 +16,12 @@ export default defineConfig(({ mode }) => {
       },
       assets: {
         notFoundHandling: 'single-page-application',
+      },
+      env: {
+        DB: bindings.d1({
+          id: isProduction ? productionDatabaseId : stagingDatabaseId,
+          name: isProduction ? 'unitedobs-prod' : 'unitedobs-staging',
+        }),
       },
     },
   }
