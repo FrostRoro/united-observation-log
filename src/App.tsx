@@ -42,9 +42,9 @@ function App() {
   return (
     <main className="shell">
       <div className="eyebrow">UNITED OBSERVATION LOG · 非官方粉丝项目</div>
-      <h1>神椿联合观测站</h1>
+      <h1>联合观测日志</h1>
       <p className="lead">
-        活动地图、观测日志与社区资讯平台。项目刚刚启动，接下来会把原型里的地图、活动、神人榜与资讯逐步接入真实后端。
+        由神椿市联合观测站开发与维护的活动地图、观测记录与社区资讯平台。项目刚刚启动，接下来会把原型里的地图、活动、神人榜与资讯逐步接入真实后端。
       </p>
 
       <section className="status-card" aria-live="polite">
@@ -80,7 +80,7 @@ function App() {
       </section>
 
       <footer className="foot">
-        <span>KAMITSUBAKI FAN OBSERVATORY</span>
+        <span>开发与运营：神椿市联合观测站</span>
         <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 无关</span>
       </footer>
     </main>
