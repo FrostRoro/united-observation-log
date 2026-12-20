@@ -19,7 +19,7 @@ export function ActivitiesPage() {
       {status === 'ready' && items.length > 0 && (
         <div className="simple-list">
           {items.map((event) => (
-            <article className="simple-card" key={event.id}>
+            <a className="simple-card" href={`#event/${encodeURIComponent(event.id)}`} key={event.id}>
               <div>
                 <h2>{event.title}</h2>
                 <p>
@@ -29,7 +29,7 @@ export function ActivitiesPage() {
                 </p>
               </div>
               <span className="chip">{event.category === 'official' ? '官方' : '同人'}</span>
-            </article>
+            </a>
           ))}
         </div>
       )}

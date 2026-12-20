@@ -3,6 +3,7 @@ import './App.css'
 import { Icon, type IconName } from './components/Icon'
 import { useTheme } from './lib/useTheme'
 import { ActivitiesPage } from './pages/ActivitiesPage'
+import { EventDetailPage } from './pages/EventDetailPage'
 import { HallPage } from './pages/HallPage'
 import { MapPage } from './pages/MapPage'
 import { NewsPage } from './pages/NewsPage'
@@ -17,25 +18,31 @@ const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'profile', label: '我的', icon: 'user' },
 ]
 
+type Route = { name: 'tab'; tab: TabKey } | { name: 'event'; id: string }
+
 const isTabKey = (value: string): value is TabKey => tabs.some((tab) => tab.key === value)
 
-function tabFromHash(): TabKey {
+function parseRoute(): Route {
   const value = window.location.hash.replace(/^#\/?/, '')
-  return isTabKey(value) ? value : 'map'
+  if (value.startsWith('event/')) {
+    const id = decodeURIComponent(value.slice('event/'.length))
+    if (id) return { name: 'event', id }
+  }
+  return { name: 'tab', tab: isTabKey(value) ? value : 'map' }
 }
 
 function App() {
-  const [tab, setTab] = useState<TabKey>(() => tabFromHash())
+  const [route, setRoute] = useState<Route>(() => parseRoute())
   const { theme, toggleTheme } = useTheme()
 
   useEffect(() => {
-    const onHashChange = () => setTab(tabFromHash())
+    const onHashChange = () => setRoute(parseRoute())
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
   const selectTab = (next: TabKey) => {
-    setTab(next)
+    setRoute({ name: 'tab', tab: next })
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${next}`)
   }
 
@@ -66,16 +73,22 @@ function App() {
       </header>
 
       <main className="app-main">
-        {tab === 'activities' && <ActivitiesPage />}
-        {tab === 'hall' && <HallPage />}
-        {tab === 'map' && <MapPage />}
-        {tab === 'news' && <NewsPage />}
-        {tab === 'profile' && <ProfilePage />}
+        {route.name === 'event' ? (
+          <EventDetailPage key={route.id} eventId={route.id} />
+        ) : (
+          <>
+            {route.tab === 'activities' && <ActivitiesPage />}
+            {route.tab === 'hall' && <HallPage />}
+            {route.tab === 'map' && <MapPage />}
+            {route.tab === 'news' && <NewsPage />}
+            {route.tab === 'profile' && <ProfilePage />}
+          </>
+        )}
       </main>
 
       <nav className="app-nav" aria-label="主导航">
         {tabs.map((item) => {
-          const active = tab === item.key
+          const active = route.name === 'tab' && route.tab === item.key
           return (
             <button
               key={item.key}

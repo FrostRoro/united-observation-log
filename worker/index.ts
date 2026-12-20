@@ -514,6 +514,21 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
 async function handleReadApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   if (request.method !== 'GET') return null
 
+  const eventMatch = url.pathname.match(/^\/api\/v1\/events\/([^/]+)$/)
+  if (eventMatch) {
+    const id = decodeURIComponent(eventMatch[1])
+    const item = await env.DB.prepare(
+      `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
+              start_time, end_time, timezone, host, attendees, created_at, updated_at
+         FROM events
+        WHERE id = ? AND published = 1`,
+    )
+      .bind(id)
+      .first()
+    if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    return json({ ok: true, item })
+  }
+
   if (url.pathname === '/api/v1/events') {
     const result = await env.DB.prepare(
       `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,

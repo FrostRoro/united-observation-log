@@ -178,6 +178,8 @@ interface EventFormState {
   mode: 'online' | 'offline'
   city: string
   venue: string
+  lat: string
+  lng: string
   eventDate: string
   startTime: string
   endTime: string
@@ -191,6 +193,8 @@ const emptyEvent: EventFormState = {
   mode: 'offline',
   city: '',
   venue: '',
+  lat: '',
+  lng: '',
   eventDate: '',
   startTime: '',
   endTime: '',
@@ -216,7 +220,11 @@ function EventsSection() {
     try {
       await apiRequest('/api/v1/admin/events', {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          lat: form.lat.trim() === '' ? undefined : Number(form.lat),
+          lng: form.lng.trim() === '' ? undefined : Number(form.lng),
+        }),
       })
       setForm(emptyEvent)
       setVersion((current) => current + 1)
@@ -302,6 +310,26 @@ function EventsSection() {
           <label className="field">
             <span>主办方</span>
             <input value={form.host} onChange={(event) => update('host', event.target.value)} />
+          </label>
+          <label className="field">
+            <span>纬度</span>
+            <input
+              type="number"
+              step="any"
+              value={form.lat}
+              onChange={(event) => update('lat', event.target.value)}
+              placeholder="31.2304"
+            />
+          </label>
+          <label className="field">
+            <span>经度</span>
+            <input
+              type="number"
+              step="any"
+              value={form.lng}
+              onChange={(event) => update('lng', event.target.value)}
+              placeholder="121.4737"
+            />
           </label>
           <label className="field admin-field-wide">
             <span>描述</span>

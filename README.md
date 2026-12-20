@@ -12,6 +12,8 @@
 
 - React + Vite + TypeScript 前端，包含五个主导航：活动、神人榜、地图、资讯、我的；
 - 默认进入地图页；移动端使用底部导航，PC 端使用独立宽屏布局与横幅地图；
+- 地图接入 Leaflet + Esri 暗色底图，按活动经纬度显示点位，点击点位可进入活动详情；
+- 活动详情页展示日期、时间、地点、主办方与描述；后台活动录入支持经纬度；
 - 深色 / 浅色双主题，默认浅色，用户可切换并记住选择；
 - 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
@@ -49,6 +51,8 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 ```
 
 生产迁移前应先备份，并确认已在 staging 验证通过。`.github/workflows/deploy-*.yml` 会在部署前执行对应环境的迁移。
+
+staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入，仅用于测试地图、详情和列表；**production 不执行该脚本**。
 
 ## 技术栈
 
@@ -138,7 +142,7 @@ united-observation-log/
 ## API 约定
 
 - 统一使用 `/api/v1/...` 前缀；
-- 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
+- 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/auth/providers`；
 - 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
@@ -147,7 +151,7 @@ united-observation-log/
 
 ## 后续计划
 
-1. 接入地图底图，并把活动数据落点到地图；
+1. 为资讯与神人榜增加详情页；
 2. 实现用户端活动投稿、神人榜投稿与社区动态投稿表单；
 3. 实现打卡、评分、表情与评论；
 4. 接入微信/QQ 等渠道登录绑定与邮箱验证；
