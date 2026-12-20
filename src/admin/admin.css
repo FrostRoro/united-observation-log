@@ -343,6 +343,17 @@
   gap: 8px;
 }
 
+.admin-role-select {
+  flex-shrink: 0;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  background: var(--input-bg);
+}
+
 @media (max-width: 760px) {
   .admin-gate {
     padding: 18px;

@@ -8,19 +8,29 @@
 
 ## 当前状态
 
-当前是 **应用空壳阶段**，已完成：
+当前已完成：
 
 - React + Vite + TypeScript 前端，包含五个主导航：活动、神人榜、地图、资讯、我的；
-- 默认进入地图页；活动、神人榜、资讯分别读取空数据接口并显示空状态；
-- Cloudflare Workers API：`/api/v1/health`、`/api/v1/events`、`/api/v1/news`、`/api/v1/hall`；
-- staging / production 两套 D1 数据库，核心表结构已应用到两套环境，**当前均无种子数据**；
+- 默认进入地图页；移动端使用底部导航，PC 端使用独立宽屏布局与横幅地图；
+- 深色 / 浅色双主题，用户可切换并记住选择；
+- 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配、昵称和头像地址修改；
+- 独立管理后台：概览、活动录入、资讯录入、投稿审核、用户列表；
+- Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
+- staging / production 两套 D1 数据库，当前均无种子数据；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
-- GitHub Actions：CI、staging 自动部署、production 手动发布；
-- 生产应用已绑定 `log.unitedobs.com`。
+- GitHub Actions：CI、staging 自动部署、production 手动发布。
 
-staging 已部署并绑定到 `https://staging.unitedobs.com`；生产为 `https://log.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用自定义域名。
+staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.unitedobs.com`；生产：`https://log.unitedobs.com`，后台 `https://admin.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用自定义域名。
 
-尚未接入：登录与权限、地图底图与活动点位、真实活动/资讯数据、打卡、评分、评论、投稿与审核后台。下一步会按模块逐步加入。
+尚未接入：地图底图与活动点位、用户端投稿/打卡/评分/评论、微信与 QQ 登录绑定、真实内容审核流程。下一步会按模块逐步加入。
+
+## 账号与权限
+
+- 登录方式：邮箱 + 密码；密码使用 PBKDF2-HMAC-SHA256 哈希存储；会话使用 HttpOnly Cookie，有效期 30 天。
+- 其他渠道：`login_identities` 表与 `GET /api/v1/auth/providers` 已预留；`POST /api/v1/auth/bind/:provider` 当前返回 `provider_not_configured`，供后续接入微信、QQ 等。
+- UID 规则：`#0000`–`#9999` 先使用纯数字；之后从第一位开始使用字母，顺序为 `#A000`–`#A999` … `#Z999`，然后 `#AA00`– …，直至 `#ZZZZ`。
+- 默认昵称为 `联合观测者#UID`。头像地址与昵称都可在“我的”页面修改。
+- 首个注册账号自动成为管理员；之后注册的账号为普通用户。管理员可在后台“用户”页修改账号角色（`user` / `moderator` / `admin`）。
 
 ## D1 数据库
 
@@ -77,8 +87,8 @@ pnpm deploy:production
 | 环境 | Git 分支 | Cloudflare 模式 | Worker 名称 | 域名 |
 | --- | --- | --- | --- | --- |
 | 本地 | 功能分支 | development | 本地模拟 | localhost |
-| 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.com`（已绑定） |
-| 生产 | `main` / tag | production | `united-observation-log` | `log.unitedobs.com`（已绑定） |
+| 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.com` / `admin-staging.unitedobs.com` |
+| 生产 | `main` / tag | production | `united-observation-log` | `log.unitedobs.com` / `admin.unitedobs.com` |
 
 `www.unitedobs.com` 与 `unitedobs.com` 暂时未绑定，预留给后续的社群主站；日志应用只使用 `log.unitedobs.com`。
 
@@ -127,15 +137,17 @@ united-observation-log/
 ## API 约定
 
 - 统一使用 `/api/v1/...` 前缀；
-- 当前接口：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
-- 活动、资讯与神人榜接口当前返回空数组，前端显示对应空状态；
-- 后续模块：认证、活动、打卡、神人事件、评分、评论、资讯、投稿、审核、管理员；
+- 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
+- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/auth/providers`；
+- 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
+- 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
+- 后续模块：地图点位、用户投稿、打卡、评分、评论、通知与更多审核能力；
 - 新增功能优先新增模块和接口，不扰动已有接口契约。
 
 ## 后续计划
 
-1. 接入登录与权限体系；
-2. 接入地图底图，并把活动数据落点到地图；
-3. 实现活动录入、打卡、评分、表情、评论与投稿；
-4. 实现内容审核后台与管理员功能；
+1. 接入地图底图，并把活动数据落点到地图；
+2. 实现用户端活动投稿、神人榜投稿与社区动态投稿表单；
+3. 实现打卡、评分、表情与评论；
+4. 接入微信/QQ 等渠道登录绑定与邮箱验证；
 5. 把 `www.unitedobs.com` / 裸域名交给后续的社群主站，并完成真机测速和上线前检查。

@@ -483,6 +483,31 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
     })
   }
 
+  const userMatch = path.match(/^\/api\/v1\/admin\/users\/([^/]+)$/)
+  if (userMatch && request.method === 'PATCH') {
+    if (guard.user.role !== 'admin') return forbidden()
+    const targetId = decodeURIComponent(userMatch[1])
+    const body = await readJson<{ role?: unknown; status?: unknown }>(request)
+    if (!body) return invalidInput()
+    const role = body.role === undefined ? undefined : body.role
+    const status = body.status === undefined ? undefined : body.status
+    if (role !== undefined && role !== 'user' && role !== 'moderator' && role !== 'admin') return invalidInput()
+    if (status !== undefined && status !== 'active' && status !== 'suspended') return invalidInput()
+    if (role === undefined && status === undefined) return invalidInput()
+    if (targetId === guard.user.id && (role === 'user' || role === 'moderator' || status === 'suspended')) {
+      return json({ ok: false, error: 'cannot_demote_self' }, { status: 409 })
+    }
+    const current = await env.DB.prepare('SELECT id, role, status FROM users WHERE id = ?')
+      .bind(targetId)
+      .first<{ id: string; role: string; status: string }>()
+    if (!current) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    const now = new Date().toISOString()
+    await env.DB.prepare('UPDATE users SET role = ?, status = ?, updated_at = ? WHERE id = ?')
+      .bind(role ?? current.role, status ?? current.status, now, targetId)
+      .run()
+    return json({ ok: true, uid: `#${targetId}`, role: role ?? current.role, status: status ?? current.status })
+  }
+
   return json({ ok: false, error: 'not_found' }, { status: 404 })
 }
 

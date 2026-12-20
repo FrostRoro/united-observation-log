@@ -635,12 +635,32 @@ function ReviewSection() {
 }
 
 function UsersSection() {
-  const { status, items } = useCollection<AdminUserItem>('/api/v1/admin/users')
+  const [version, setVersion] = useState(0)
+  const { status, items } = useCollection<AdminUserItem>('/api/v1/admin/users', version)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+
+  const updateRole = async (uid: string, role: AdminUserItem['role']) => {
+    setBusy(uid)
+    setError('')
+    try {
+      await apiRequest(`/api/v1/admin/users/${encodeURIComponent(uid.replace(/^#/, ''))}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      })
+      setVersion((current) => current + 1)
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <div className="admin-section">
       <div className="admin-list-block">
         <h2>用户</h2>
+        {error && <p className="form-error">{error}</p>}
         {status === 'loading' && <p className="admin-message">正在读取…</p>}
         {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
         {status === 'ready' && items.length === 0 && <p className="admin-message">暂无用户</p>}
@@ -654,7 +674,17 @@ function UsersSection() {
                   </h3>
                   <p>{item.email}</p>
                 </div>
-                <span className="chip">{item.role}</span>
+                <select
+                  className="admin-role-select"
+                  value={item.role}
+                  disabled={busy === item.uid}
+                  onChange={(event) => updateRole(item.uid, event.target.value as AdminUserItem['role'])}
+                  aria-label={`修改 ${item.displayName} 的角色`}
+                >
+                  <option value="user">user</option>
+                  <option value="moderator">moderator</option>
+                  <option value="admin">admin</option>
+                </select>
               </article>
             ))}
           </div>
