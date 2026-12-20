@@ -1,4 +1,12 @@
-:root,
+:root {
+  font-family:
+    'HarmonyOS Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
   font-family:
@@ -48,6 +56,7 @@
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
 }
 
+:root,
 :root[data-theme='light'] {
   color-scheme: light;
   color: #102033;

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
@@ -39,7 +40,7 @@ export function ProfilePage() {
   const [error, setError] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
-  const [saved, setSaved] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -62,6 +63,15 @@ export function ProfilePage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!editOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEditOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [editOpen])
+
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
@@ -75,6 +85,7 @@ export function ProfilePage() {
       setDisplayName(payload.user.displayName)
       setAvatarUrl(payload.user.avatarUrl ?? '')
       setPassword('')
+      setEditOpen(false)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -82,11 +93,23 @@ export function ProfilePage() {
     }
   }
 
+  const openEdit = () => {
+    if (!user) return
+    setDisplayName(user.displayName)
+    setAvatarUrl(user.avatarUrl ?? '')
+    setError('')
+    setEditOpen(true)
+  }
+
+  const closeEdit = () => {
+    setEditOpen(false)
+    setError('')
+  }
+
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
     setError('')
-    setSaved(false)
     try {
       const payload = await apiRequest<{ ok: boolean; user: User }>('/api/v1/me', {
         method: 'PATCH',
@@ -95,7 +118,7 @@ export function ProfilePage() {
       setUser(payload.user)
       setDisplayName(payload.user.displayName)
       setAvatarUrl(payload.user.avatarUrl ?? '')
-      setSaved(true)
+      setEditOpen(false)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -112,7 +135,7 @@ export function ProfilePage() {
       setMode('login')
       setEmail('')
       setPassword('')
-      setSaved(false)
+      setEditOpen(false)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -198,10 +221,11 @@ export function ProfilePage() {
   const initial = user.displayName.trim().slice(0, 1).toUpperCase() || '观'
 
   return (
-    <section className="page profile-page">
-      <PageHeader eyebrow="MY LOG" title="我的" />
+    <>
+      <section className="page profile-page">
+        <PageHeader eyebrow="MY LOG" title="我的" />
 
-      <div className="profile-card">
+        <div className="profile-card">
         {user.avatarUrl ? (
           <img className="profile-avatar profile-avatar--image" src={user.avatarUrl} alt="" />
         ) : (
@@ -226,44 +250,90 @@ export function ProfilePage() {
         </button>
       </div>
 
-      <form className="auth-card" onSubmit={saveProfile}>
-        <label className="field">
-          <span>昵称</span>
-          <input
-            type="text"
-            value={displayName}
-            onChange={(event) => {
-              setDisplayName(event.target.value)
-              setSaved(false)
-            }}
-            maxLength={24}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>头像地址</span>
-          <input
-            type="url"
-            value={avatarUrl}
-            onChange={(event) => {
-              setAvatarUrl(event.target.value)
-              setSaved(false)
-            }}
-            placeholder="https://…"
-            maxLength={500}
-          />
-        </label>
-        {error && <p className="form-error">{error}</p>}
-        {saved && <p className="form-success">已保存</p>}
-        <button className="primary-button" type="submit" disabled={busy}>
-          {busy ? '请稍候…' : '保存资料'}
+      <div className="profile-actions">
+        <button type="button" className="secondary-button" onClick={openEdit}>
+          <Icon name="edit" size={15} />
+          编辑资料
         </button>
-      </form>
+      </div>
+
+      <div className="profile-features">
+        <div className="profile-feature">
+          <span className="profile-feature-icon">
+            <Icon name="calendar" size={18} />
+          </span>
+          <div>
+            <h3>我的观测记录</h3>
+          </div>
+          <span className="chip chip--muted">未开放</span>
+        </div>
+        <div className="profile-feature">
+          <span className="profile-feature-icon">
+            <Icon name="spark" size={18} />
+          </span>
+          <div>
+            <h3>我的评分与投稿</h3>
+          </div>
+          <span className="chip chip--muted">未开放</span>
+        </div>
+      </div>
 
       <footer className="app-footer">
         <span>开发与运营：神椿市联合观测站</span>
         <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 无关</span>
       </footer>
     </section>
+
+      {createPortal(
+        <div className={`sheet-layer${editOpen ? ' is-open' : ''}`} aria-hidden={!editOpen}>
+          <div className="sheet-backdrop" onClick={closeEdit} />
+          <section className="profile-sheet" role="dialog" aria-modal="true" aria-label="编辑资料">
+            <div className="sheet-handle" aria-hidden="true" />
+            <header className="sheet-head">
+              <div>
+                <p className="page-eyebrow">EDIT PROFILE</p>
+                <h2>编辑资料</h2>
+              </div>
+              <button type="button" className="icon-button" onClick={closeEdit} aria-label="关闭">
+                <Icon name="close" size={17} />
+              </button>
+            </header>
+
+            <form className="sheet-form" onSubmit={saveProfile}>
+              <label className="field">
+                <span>昵称</span>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  maxLength={24}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>头像地址</span>
+                <input
+                  type="url"
+                  value={avatarUrl}
+                  onChange={(event) => setAvatarUrl(event.target.value)}
+                  placeholder="https://…"
+                  maxLength={500}
+                />
+              </label>
+              {error && <p className="form-error">{error}</p>}
+              <div className="sheet-actions">
+                <button type="button" className="secondary-button" onClick={closeEdit} disabled={busy}>
+                  取消
+                </button>
+                <button className="primary-button" type="submit" disabled={busy}>
+                  {busy ? '请稍候…' : '保存'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }

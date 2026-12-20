@@ -11,7 +11,7 @@ function initialTheme(): Theme {
   } catch {
     // localStorage can be unavailable in private browsing.
   }
-  return 'dark'
+  return 'light'
 }
 
 export function useTheme() {

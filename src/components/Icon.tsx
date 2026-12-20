@@ -15,6 +15,7 @@ export type IconName =
   | 'check'
   | 'close'
   | 'shield'
+  | 'edit'
 
 const icons: Record<IconName, ReactNode> = {
   calendar: (
@@ -85,6 +86,12 @@ const icons: Record<IconName, ReactNode> = {
     <>
       <path d="M12 3l7 2.7v5.6c0 4.3-2.8 7.6-7 9.4-4.2-1.8-7-5.1-7-9.4V5.7L12 3Z" />
       <path d="M8.7 12l2.1 2.1 4.4-4.4" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+      <path d="M13.5 6.5l3 3" />
     </>
   ),
 }

@@ -131,7 +131,7 @@
 
 .page {
   padding-top: 16px;
-  animation: page-in 260ms ease both;
+  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .page-header {
@@ -414,6 +414,158 @@
   background: var(--surface);
 }
 
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -2px 0 14px;
+}
+
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  color: var(--cyan);
+  border-color: var(--line-strong);
+}
+
+.secondary-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.profile-features {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.profile-feature-icon {
+  flex-shrink: 0;
+  color: var(--cyan);
+}
+
+.profile-feature > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-feature h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.profile-feature .chip {
+  margin-left: auto;
+}
+
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.sheet-layer.is-open {
+  pointer-events: auto;
+}
+
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 9, 18, 0.55);
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.sheet-layer.is-open .sheet-backdrop {
+  opacity: 1;
+}
+
+.profile-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: min(74dvh, 620px);
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--app-bg);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.28);
+  transform: translateY(100%);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sheet-layer.is-open .profile-sheet {
+  transform: translateY(0);
+}
+
+.sheet-handle {
+  width: 42px;
+  height: 4px;
+  margin: 0 auto 16px;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.sheet-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.sheet-actions .secondary-button,
+.sheet-actions .primary-button {
+  flex: 1;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -565,6 +717,46 @@
 
 .nav-item--map.is-active {
   color: var(--cyan);
+}
+
+.app,
+.app-topbar,
+.app-nav,
+.empty-state,
+.simple-card,
+.profile-card,
+.profile-feature,
+.auth-card,
+.segmented,
+.profile-avatar,
+.field input,
+.icon-button,
+.secondary-button,
+.primary-button {
+  transition:
+    background-color 260ms ease,
+    color 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.primary-button,
+.secondary-button,
+.icon-button,
+.nav-item,
+.segmented button {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.primary-button:active:not(:disabled),
+.secondary-button:active:not(:disabled),
+.icon-button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @media (max-width: 370px) {
@@ -762,6 +954,33 @@
     padding: 24px;
   }
 
+  .profile-features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .profile-sheet {
+    top: 16px;
+    right: 16px;
+    bottom: 16px;
+    left: auto;
+    width: min(460px, 42vw);
+    max-height: none;
+    padding: 26px;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    transform: translateX(calc(100% + 32px));
+  }
+
+  .sheet-layer.is-open .profile-sheet {
+    transform: translateX(0);
+  }
+
+  .sheet-handle {
+    display: none;
+  }
+
   .segmented {
     max-width: 420px;
   }
@@ -804,7 +1023,11 @@
   .nav-item,
   .nav-icon,
   .icon-button,
-  .field input {
+  .primary-button,
+  .secondary-button,
+  .field input,
+  .sheet-backdrop,
+  .profile-sheet {
     transition: none;
   }
 }
