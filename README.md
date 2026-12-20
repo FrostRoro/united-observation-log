@@ -79,7 +79,7 @@ pnpm deploy:production
 | 沙箱 | `staging` | staging | `united-observation-log-staging` | `staging.unitedobs.com`（已绑定） |
 | 生产 | `main` / tag | production | `united-observation-log` | `log.unitedobs.com`（已绑定） |
 
-`www.unitedobs.com` 与 `unitedobs.com` 目前暂时 301 跳转到 `log.unitedobs.com`；以后社群主站建立时，再把这两个 hostname 从日志 Worker 上解绑并交给主站。
+`www.unitedobs.com` 与 `unitedobs.com` 暂时未绑定，预留给后续的社群主站；日志应用只使用 `log.unitedobs.com`。
 
 发布流程：
 

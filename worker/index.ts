@@ -12,12 +12,6 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
 
-    // The community main site will live on the apex/www hostnames later.
-    // Until then, send visitors to the logging app on log.unitedobs.com.
-    if (url.hostname === 'unitedobs.com' || url.hostname === 'www.unitedobs.com') {
-      return Response.redirect(`https://log.unitedobs.com${url.pathname}${url.search}`, 301)
-    }
-
     if (url.pathname === '/api/v1/health') {
       let database = 'unavailable'
       try {
