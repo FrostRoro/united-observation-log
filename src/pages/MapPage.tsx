@@ -3,8 +3,7 @@ import * as L from 'leaflet'
 import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
-const TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 const markerIcon = L.divIcon({
   className: 'obs-marker',
@@ -63,10 +62,14 @@ export function MapPage() {
 
     const tiles = L.tileLayer(TILE_URL, {
       minZoom: 3,
-      maxZoom: 12,
-      attribution: 'Tiles &copy; Esri — Source: Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors',
     })
-    tiles.on('tileerror', () => setTilesFailed(true))
+    let tileErrors = 0
+    tiles.on('tileerror', () => {
+      tileErrors += 1
+      if (tileErrors >= 4) setTilesFailed(true)
+    })
     tiles.addTo(map)
 
     const markers = L.layerGroup().addTo(map)
