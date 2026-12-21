@@ -10,7 +10,7 @@ const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 // security-key switch for the browser key, then the map will use Tianditu.
 const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
 const TIANDITU_SK = ''
-const USE_TIANDITU = Boolean(TIANDITU_KEY && TIANDITU_SK)
+const USE_TIANDITU = Boolean(TIANDITU_KEY)
 
 function tiandituUrl(layer: 'vec' | 'cva') {
   const sk = TIANDITU_SK ? `&sk=${encodeURIComponent(TIANDITU_SK)}` : ''
@@ -76,33 +76,51 @@ export function MapPage() {
       attributionControl: true,
     })
 
-    const tileOptions = {
-      minZoom: 3,
-      maxZoom: 18,
-      subdomains: USE_TIANDITU ? ['0', '1', '2', '3', '4', '5', '6', '7'] : ['a', 'b', 'c'],
-      attribution: USE_TIANDITU
-        ? '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>'
-        : '&copy; OpenStreetMap contributors',
+    let fallbackAdded = false
+    const tdtLayers: L.TileLayer[] = []
+
+    const addOsmFallback = () => {
+      if (fallbackAdded) return
+      fallbackAdded = true
+      for (const layer of tdtLayers) map.removeLayer(layer)
+      let osmErrors = 0
+      L.tileLayer(OSM_TILE_URL, {
+        minZoom: 3,
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap contributors',
+      })
+        .on('tileerror', () => {
+          osmErrors += 1
+          if (osmErrors >= 4) setTilesFailed(true)
+        })
+        .addTo(map)
     }
 
     let tileErrors = 0
     const handleTileError = () => {
       tileErrors += 1
-      if (tileErrors >= 4) setTilesFailed(true)
+      if (tileErrors >= 4) addOsmFallback()
     }
 
     if (USE_TIANDITU) {
-      const baseLayer = L.tileLayer(tiandituUrl('vec'), tileOptions)
-      const labelLayer = L.tileLayer(tiandituUrl('cva'), {
-        ...tileOptions,
-        zIndex: 410,
+      const baseLayer = L.tileLayer(tiandituUrl('vec'), {
+        minZoom: 3,
+        maxZoom: 18,
+        subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
+        attribution: '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>',
       })
+      const labelLayer = L.tileLayer(tiandituUrl('cva'), {
+        minZoom: 3,
+        maxZoom: 18,
+        subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
+        zIndex: 410,
+        attribution: '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>',
+      })
+      tdtLayers.push(baseLayer, labelLayer)
       baseLayer.on('tileerror', handleTileError).addTo(map)
       labelLayer.on('tileerror', handleTileError).addTo(map)
     } else {
-      L.tileLayer(OSM_TILE_URL, tileOptions)
-        .on('tileerror', handleTileError)
-        .addTo(map)
+      addOsmFallback()
     }
 
     const markers = L.layerGroup().addTo(map)
