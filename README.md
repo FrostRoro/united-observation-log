@@ -21,7 +21,12 @@
 - 活动详情页使用演示版风格的渐变封面、标签、日期时间地点、本期神人榜与活动介绍；同人活动可展示活动群名称、群号和 QQ 群分享链接；
 - 神人榜条目可进入神人事件详情页，查看事件信息、评分、表态与评论，并关联到活动；
 - 神人榜支持按活动筛选：筛选页选择年份、月份后点选活动，返回神人榜只展示该活动的神人事件，并可清除筛选；
-- 神人榜支持登录用户投稿神人事件，事件标签默认提供“难绷”“感动”，并可通过加号添加 2–4 字自定义标签；资讯支持社区动态投稿与详情页；线上观测页为静态展示页，并已接入活动日历和时间轴；
+- 神人榜支持登录用户投稿神人事件，事件标签默认提供“难绷”“感动”，并可通过加号添加 2–4 字自定义标签；
+- 一个神人事件可以包含多个神人：投稿时可选择自己、搜索昵称或 UID 添加平台用户，也可直接填写名称；神人事件详情页的“神人”板块右侧提供认领按钮，登录用户认领后加入该事件的神人名单；
+- 活动与资讯支持角色标签和角色筛选：角色选项覆盖 V.W.P、少女革命计划、albemuth、空爽、VALIS 的全部成员，另有“其他”“综合”；可多选，多选时统一标记为“综合”，已有内容默认标记为“综合”；
+- 资讯栏目为“官方动态”和“社区动态”；活动与资讯均可按角色筛选；
+- 所有下拉选择框统一为圆角矩形样式；
+- 资讯支持社区动态投稿与详情页；线上观测页为静态展示页，并已接入活动日历和时间轴；
 - 个人页显示投稿、评论、评分统计，可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
@@ -30,7 +35,7 @@
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
 - 独立管理后台：概览、活动录入、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿）、用户列表；
 - Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
-- staging / production 两套 D1 数据库；production 已同步当前 staging 版本与示例内容，D1 迁移 `0001`–`0006` 均已应用；
+- staging / production 两套 D1 数据库；production 为正式版本 V0.1-1222，staging 包含待确认的后续改动；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布。
 
@@ -66,7 +71,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 与 staging 使用同一版本（`0131cd5`），production D1 已应用 `0001`–`0006` 迁移；production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
+当前部署状态：production 为正式版本 V0.1-1222（提交 `a09b3ce`），D1 已应用 `0001`–`0007` 迁移；staging 当前包含多神人、事件认领、角色标签与筛选等后续改动，D1 已应用 `0001`–`0009` 迁移，待确认后再同步 production。production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
 
 ## 技术栈
 
@@ -160,7 +165,8 @@ united-observation-log/
 - 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/news/:id`、`GET /api/v1/hall`、`GET /api/v1/hall/:id`；
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
 - 账号：注册页可直接设置昵称（最长 10 个字符，留空使用默认昵称）；登录后“我的”页面以“昵称#UID”显示，例如“霜洛#0000”；
-- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；
+- 账号：`GET /api/v1/users/search?q=昵称或UID` 供登录用户搜索神人候选人；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；
 - 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），贴表情数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
 - 贴表情：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户贴表情后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
 - 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
