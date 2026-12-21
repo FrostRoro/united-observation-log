@@ -3197,10 +3197,38 @@
   line-height: 1.8;
 }
 
+.about-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-list details {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.about-list summary {
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.about-list p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+
 @media (min-width: 900px) {
   .submit-sheet {
-    left: 50%;
+    top: auto;
     right: auto;
+    bottom: 24px;
+    left: 50%;
     width: min(620px, calc(100% - 48px));
     margin: 0;
     transform: translate(-50%, 100%);
