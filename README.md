@@ -29,7 +29,8 @@
 - 左上角品牌 Logo 已更换为指定图形，置于浅蓝紫渐变圆角矩形中；站点 favicon 同步更新；
 - 首页开场动画已制作静态预览 `preview/intro.html`：观测站 logo 扫描展开、联合观测日志标题、星图与轨道线；确认后再接入正式首页；
 - 资讯支持社区动态投稿与详情页；线上观测页为静态展示页，并已接入活动日历和时间轴；
-- 个人页显示投稿、评论、评分统计，可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
+- 活动详情页支持登录用户打卡，打卡计入个人数据；同一活动每人只记录一次；
+- 个人页显示投稿、评论、评分、打卡统计，并在地图中标出全部已打卡活动，附活动列表；可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
 - 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
@@ -73,7 +74,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 为正式版本 V0.1-1222（提交 `a09b3ce`），D1 已应用 `0001`–`0007` 迁移；staging 当前包含多神人、事件认领、角色标签与筛选等后续改动，D1 已应用 `0001`–`0009` 迁移，待确认后再同步 production。production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
+当前部署状态：production 为正式版本 V0.1-1222（提交 `a09b3ce`），D1 已应用 `0001`–`0007` 迁移；staging 当前包含多神人、事件认领、角色标签与筛选、活动打卡等后续改动，D1 已应用 `0001`–`0010` 迁移，待确认后再同步 production。production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
 
 ## 技术栈
 
@@ -168,7 +169,8 @@ united-observation-log/
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
 - 账号：注册页可直接设置昵称（最长 10 个字符，留空使用默认昵称）；登录后“我的”页面以“昵称#UID”显示，例如“霜洛#0000”；
 - 账号：`GET /api/v1/users/search?q=昵称或UID` 供登录用户搜索神人候选人；
-- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/events/:id/checkin`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；
+- 用户数据：`GET /api/v1/me/checkins` 返回当前用户打卡过的活动（含主位置坐标），`GET /api/v1/me/stats` 的 `checkins` 为打卡次数；活动详情接口返回当前用户的 `checkedIn` 状态；
 - 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），贴表情数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
 - 贴表情：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户贴表情后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
 - 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
