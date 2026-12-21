@@ -120,6 +120,7 @@ function App() {
               key={item.key}
               type="button"
               className={`nav-item${item.key === 'map' ? ' nav-item--map' : ''}${active ? ' is-active' : ''}`}
+              aria-label={item.label}
               aria-current={active ? 'page' : undefined}
               onClick={() => selectTab(item.key)}
             >

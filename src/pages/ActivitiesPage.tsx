@@ -253,7 +253,7 @@ export function ActivitiesPage() {
       {status === 'ready' && items.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
 
       {status === 'ready' && items.length > 0 && view === 'calendar' && (
-        <>
+        <div className="calendar-layout">
           <section className="calendar-card" aria-label="活动日历">
             <div className="cal-head">
               <div className="cal-title">
@@ -302,7 +302,7 @@ export function ActivitiesPage() {
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
 
       {status === 'ready' && items.length > 0 && view === 'timeline' && (

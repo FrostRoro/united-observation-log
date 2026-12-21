@@ -1391,6 +1391,16 @@
   background: var(--cyan);
 }
 
+.calendar-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.calendar-layout .calendar-card {
+  margin-bottom: 0;
+}
+
 .day-section {
   padding-bottom: 8px;
 }
@@ -3224,6 +3234,50 @@
 }
 
 @media (min-width: 900px) {
+  .page-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 2px 16px;
+  }
+
+  .page-header h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .page-header .page-eyebrow {
+    order: 2;
+    margin: 0;
+    font-size: 8px;
+    letter-spacing: 0.14em;
+  }
+
+  .activities-head {
+    align-items: center;
+  }
+
+  .activities-head .page-header {
+    margin: 0;
+  }
+
+  .activities-head .icon-button {
+    margin-top: 0;
+  }
+
+  .calendar-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .calendar-layout .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
   .submit-sheet {
     top: auto;
     right: auto;
@@ -3240,6 +3294,12 @@
 
   .profile-stats > div {
     padding: 18px 10px;
+  }
+}
+
+@media (max-width: 899px) {
+  .nav-item--map .nav-label {
+    display: none;
   }
 }
 
