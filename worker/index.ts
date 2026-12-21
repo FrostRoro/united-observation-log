@@ -33,6 +33,10 @@ export type { Env }
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
+
+const TIANDITU_SEARCH_KEY = '58dab168f1d872e7aa8af413a92b0e36'
+const TIANDITU_SEARCH_SK = '47fbb0dd56d18ff31acd39c3b37d43dd'
+const TIANDITU_SEARCH_BOUND = '73.66,3.83,135.08,53.56'
 const forbidden = () => json({ ok: false, error: 'forbidden' }, { status: 403 })
 const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status: 400 })
 
@@ -64,6 +68,46 @@ function isValidGroupLink(value: string): boolean {
 
 async function handleAuth(request: Request, env: Env, url: URL): Promise<Response | null> {
   const path = url.pathname
+
+  if (path === '/api/v1/places/search' && request.method === 'GET') {
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 80)
+    if (q.length < 2) return json({ ok: true, results: [] })
+    const postStr = JSON.stringify({
+      keyWord: q,
+      level: 12,
+      mapBound: TIANDITU_SEARCH_BOUND,
+      queryType: 4,
+      start: 0,
+      count: 8,
+    })
+    const searchUrl =
+      `https://api.tianditu.gov.cn/v2/search?postStr=${encodeURIComponent(postStr)}` +
+      `&type=query&tk=${TIANDITU_SEARCH_KEY}&sk=${TIANDITU_SEARCH_SK}`
+    let response: Response
+    try {
+      response = await fetch(searchUrl)
+    } catch {
+      return json({ ok: false, error: 'search_unavailable' }, { status: 502 })
+    }
+    if (!response.ok) return json({ ok: false, error: 'search_unavailable' }, { status: 502 })
+    const data = (await response.json()) as {
+      suggests?: Array<{ name?: unknown; address?: unknown; lonlat?: unknown }>
+    }
+    const results = (data.suggests ?? [])
+      .map((item) => {
+        const name = typeof item.name === 'string' ? item.name : ''
+        const address = typeof item.address === 'string' ? item.address : ''
+        const lonlat = typeof item.lonlat === 'string' ? item.lonlat.split(',') : []
+        const lng = Number(lonlat[0])
+        const lat = Number(lonlat[1])
+        if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+        return { name, address, lat, lng }
+      })
+      .filter((item): item is { name: string; address: string; lat: number; lng: number } => item !== null)
+    return json({ ok: true, results })
+  }
 
   if (path === '/api/v1/auth/providers' && request.method === 'GET') {
     return json({

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import '../App.css'
 import './admin.css'
 import { Icon } from '../components/Icon'
+import { PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
 import { useCollection } from '../lib/useCollection'
 import { useTheme } from '../lib/useTheme'
@@ -602,6 +603,18 @@ function EventLocationsManager({ events }: { events: AdminEventItem[] }) {
                     inputMode="decimal"
                   />
                 </label>
+              </div>
+              <div className="location-search">
+                <PlaceSearch
+                  placeholder="搜索地点，自动填入名称和经纬度"
+                  onSelect={(place) => {
+                    updateRow(row.key, {
+                      name: place.name,
+                      lat: String(place.lat),
+                      lng: String(place.lng),
+                    })
+                  }}
+                />
               </div>
             </div>
           ))}

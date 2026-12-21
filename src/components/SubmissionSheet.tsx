@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
+import { PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem } from '../types'
 
@@ -485,6 +486,17 @@ export function EventSubmitSheet({
             onChange={(event) => setEndTime(event.target.value)}
           />
         </label>
+      </div>
+      <div className="field">
+        <span>搜索地点（自动填入场地和经纬度）</span>
+        <PlaceSearch
+          onSelect={(place) => {
+            setVenue(place.name)
+            if (!city.trim()) setCity(place.address)
+            setLat(String(place.lat))
+            setLng(String(place.lng))
+          }}
+        />
       </div>
       <div className="form-grid-two">
         <label className="field">
