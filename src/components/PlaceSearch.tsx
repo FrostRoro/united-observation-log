@@ -1,12 +1,45 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
-import { ApiError, apiRequest } from '../lib/api'
+
+const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
+const TIANDITU_SK = '47fbb0dd56d18ff31acd39c3b37d43dd'
+const TIANDITU_BOUND = '73.66,3.83,135.08,53.56'
 
 export interface PlaceResult {
   name: string
   address: string
   lat: number
   lng: number
+}
+
+async function searchTianditu(keyword: string): Promise<PlaceResult[]> {
+  const postStr = JSON.stringify({
+    keyWord: keyword,
+    level: 12,
+    mapBound: TIANDITU_BOUND,
+    queryType: 4,
+    start: 0,
+    count: 8,
+  })
+  const url =
+    `https://api.tianditu.gov.cn/v2/search?postStr=${encodeURIComponent(postStr)}` +
+    `&type=query&tk=${TIANDITU_KEY}&sk=${TIANDITU_SK}`
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error('search_unavailable')
+  const data = (await response.json()) as {
+    suggests?: Array<{ name?: unknown; address?: unknown; lonlat?: unknown }>
+  }
+  return (data.suggests ?? [])
+    .map((item) => {
+      const name = typeof item.name === 'string' ? item.name : ''
+      const address = typeof item.address === 'string' ? item.address : ''
+      const lonlat = typeof item.lonlat === 'string' ? item.lonlat.split(',') : []
+      const lng = Number(lonlat[0])
+      const lat = Number(lonlat[1])
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+      return { name, address, lat, lng }
+    })
+    .filter((item): item is PlaceResult => item !== null)
 }
 
 export function PlaceSearch({
@@ -34,18 +67,11 @@ export function PlaceSearch({
     setError('')
     setSearched(false)
     try {
-      const payload = await apiRequest<{ ok: boolean; results: PlaceResult[] }>(
-        `/api/v1/places/search?q=${encodeURIComponent(keyword)}`,
-      )
-      setResults(payload.results ?? [])
+      setResults(await searchTianditu(keyword))
       setSearched(true)
-    } catch (err) {
+    } catch {
       setResults([])
-      setError(
-        err instanceof ApiError && err.status === 401
-          ? '请先登录后再搜索地点。'
-          : '地点搜索暂时不可用，请稍后再试。',
-      )
+      setError('地点搜索暂时不可用，请稍后再试。')
     } finally {
       setBusy(false)
     }
