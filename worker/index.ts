@@ -80,11 +80,18 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
 
   if (path === '/api/v1/auth/register') {
     if (request.method !== 'POST') return methodNotAllowed()
-    const body = await readJson<{ email?: unknown; password?: unknown }>(request)
+    const body = await readJson<{ email?: unknown; password?: unknown; displayName?: unknown }>(request)
     const email = normalizeEmail(body?.email)
     if (!isValidEmail(email)) return json({ ok: false, error: 'invalid_email' }, { status: 400 })
     if (!isValidPassword(body?.password)) {
       return json({ ok: false, error: 'invalid_password' }, { status: 400 })
+    }
+    if (body?.displayName !== undefined && typeof body.displayName !== 'string') {
+      return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
+    }
+    const requestedName = typeof body?.displayName === 'string' ? body.displayName.trim() : ''
+    if (Array.from(requestedName).length > 10) {
+      return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
     }
 
     const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?')
@@ -103,7 +110,7 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
     if (!uid) return json({ ok: false, error: 'uid_exhausted' }, { status: 409 })
 
     const passwordHash = await hashPassword(body.password)
-    const displayName = `联合观测者#${uid}`
+    const displayName = requestedName || `联合观测者#${uid}`
     const now = new Date().toISOString()
 
     try {
@@ -209,9 +216,14 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
 
       let displayName = user.display_name
       if (body.displayName !== undefined) {
-        if (typeof body.displayName !== 'string') return invalidInput()
+        if (typeof body.displayName !== 'string') {
+          return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
+        }
         displayName = body.displayName.trim()
-        if (displayName.length < 1 || displayName.length > 24) return invalidInput()
+        const length = Array.from(displayName).length
+        if (length < 1 || length > 10) {
+          return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
+        }
       }
 
       let avatarUrl = user.avatar_url

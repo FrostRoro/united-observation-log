@@ -17,6 +17,8 @@ const errorText = (code: string): string => {
       return '邮箱格式不正确'
     case 'invalid_password':
       return '密码需要 8 到 128 位'
+    case 'invalid_nickname':
+      return '昵称需要 1 到 10 个字符'
     case 'invalid_input':
       return '请检查填写内容'
     case 'email_unavailable':
@@ -40,6 +42,7 @@ export function ProfilePage() {
   const [user, setUser] = useState<User | null>(null)
   const [checking, setChecking] = useState(true)
   const [mode, setMode] = useState<AuthMode>('login')
+  const [registerName, setRegisterName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -109,6 +112,10 @@ export function ProfilePage() {
 
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (mode === 'register' && Array.from(registerName.trim()).length > 10) {
+      setError(errorText('invalid_nickname'))
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -118,7 +125,14 @@ export function ProfilePage() {
         verificationEmailSent?: boolean
       }>(
         mode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register',
-        { method: 'POST', body: JSON.stringify({ email, password }) },
+        {
+          method: 'POST',
+          body: JSON.stringify(
+            mode === 'register'
+              ? { email, password, displayName: registerName.trim() || undefined }
+              : { email, password },
+          ),
+        },
       )
       setUser(payload.user)
       setDisplayName(payload.user.displayName)
@@ -137,6 +151,8 @@ export function ProfilePage() {
                 message: '验证邮件已发送，请查收邮箱并点击验证链接。',
               },
         )
+        setRegisterName('')
+        setMode('login')
       } else {
         setVerificationStatus(null)
       }
@@ -230,37 +246,72 @@ export function ProfilePage() {
     )
   }
 
+  if (!user && mode === 'register') {
+    return (
+      <section className="page profile-page">
+        <button
+          type="button"
+          className="detail-back"
+          onClick={() => {
+            setMode('login')
+            setError('')
+          }}
+        >
+          <Icon name="back" size={18} />
+          返回登录
+        </button>
+        <PageHeader eyebrow="CREATE ACCOUNT" title="注册新账号" />
+
+        <form className="auth-card" onSubmit={submitAuth}>
+          <label className="field">
+            <span>昵称（最多 10 个字符）</span>
+            <input
+              type="text"
+              name="nickname"
+              autoComplete="nickname"
+              value={registerName}
+              onChange={(event) => setRegisterName(event.target.value)}
+              maxLength={10}
+              placeholder="留空使用默认昵称"
+            />
+          </label>
+          <label className="field">
+            <span>邮箱</span>
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>密码</span>
+            <input
+              type="password"
+              name="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          </label>
+          {error && <p className="form-error">{error}</p>}
+          <button className="primary-button" type="submit" disabled={busy}>
+            {busy ? '请稍候…' : '注册'}
+          </button>
+        </form>
+      </section>
+    )
+  }
+
   if (!user) {
     return (
       <section className="page profile-page">
         <PageHeader eyebrow="MY LOG" title="我的" />
-
-        <div className="segmented" role="tablist" aria-label="账号">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
-            className={mode === 'login' ? 'is-active' : ''}
-            onClick={() => {
-              setMode('login')
-              setError('')
-            }}
-          >
-            登录
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'register'}
-            className={mode === 'register' ? 'is-active' : ''}
-            onClick={() => {
-              setMode('register')
-              setError('')
-            }}
-          >
-            注册
-          </button>
-        </div>
 
         <form className="auth-card" onSubmit={submitAuth}>
           <label className="field">
@@ -279,7 +330,7 @@ export function ProfilePage() {
             <input
               type="password"
               name="password"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               minLength={8}
@@ -289,7 +340,17 @@ export function ProfilePage() {
           </label>
           {error && <p className="form-error">{error}</p>}
           <button className="primary-button" type="submit" disabled={busy}>
-            {busy ? '请稍候…' : mode === 'login' ? '登录' : '注册'}
+            {busy ? '请稍候…' : '登录'}
+          </button>
+          <button
+            type="button"
+            className="auth-switch"
+            onClick={() => {
+              setMode('register')
+              setError('')
+            }}
+          >
+            注册一个新账号
           </button>
         </form>
       </section>
@@ -297,6 +358,14 @@ export function ProfilePage() {
   }
 
   const initial = user.displayName.trim().slice(0, 1).toUpperCase() || '观'
+  const fullName = user.displayName.endsWith(user.uid)
+    ? user.displayName
+    : `${user.displayName}${user.uid}`
+  const nicknamePreview = (() => {
+    const value = displayName.trim()
+    if (!value) return fullName
+    return value.endsWith(user.uid) ? value : `${value}${user.uid}`
+  })()
 
   return (
     <>
@@ -313,8 +382,7 @@ export function ProfilePage() {
               </div>
             )}
             <div className="profile-main">
-              <p className="profile-uid">{user.uid}</p>
-              <h2>{user.displayName}</h2>
+              <h2>{fullName}</h2>
               <p className="profile-email">{user.email}</p>
               <p className="profile-email-status">
                 <span className={user.emailVerified ? 'chip' : 'chip chip--muted'}>
@@ -495,14 +563,16 @@ export function ProfilePage() {
 
             <form className="sheet-form" onSubmit={saveProfile}>
               <label className="field">
-                <span>昵称</span>
+                <span>昵称（最多 10 个字符）</span>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
-                  maxLength={24}
+                  maxLength={10}
                   required
                 />
+                <small className="char-count">{Array.from(displayName.trim()).length}/10</small>
+                <p className="field-hint">显示为：{nicknamePreview}</p>
               </label>
               <label className="field">
                 <span>头像地址</span>
