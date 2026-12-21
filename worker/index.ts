@@ -313,6 +313,10 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
 
       const id = crypto.randomUUID()
       const now = new Date().toISOString()
+      const primaryLat =
+        typeof body.lat === 'number' && Number.isFinite(body.lat) ? body.lat : null
+      const primaryLng =
+        typeof body.lng === 'number' && Number.isFinite(body.lng) ? body.lng : null
       await env.DB.prepare(
         `INSERT INTO events
            (id, title, description, category, mode, city, venue, lat, lng, event_date,
@@ -327,8 +331,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           mode,
           cleanText(body.city, 60) || null,
           cleanText(body.venue, 120) || null,
-          typeof body.lat === 'number' && Number.isFinite(body.lat) ? body.lat : null,
-          typeof body.lng === 'number' && Number.isFinite(body.lng) ? body.lng : null,
+          primaryLat,
+          primaryLng,
           eventDate,
           cleanText(body.startTime, 5),
           cleanText(body.endTime, 5),
@@ -339,8 +343,118 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
         )
         .run()
+      if (primaryLat !== null && primaryLng !== null) {
+        await env.DB.prepare(
+          `INSERT INTO event_locations
+             (id, event_id, name, lat, lng, sort_order, is_primary, created_at)
+           VALUES (?, ?, ?, ?, ?, 0, 1, ?)`,
+        )
+          .bind(
+            `loc-${id}`,
+            id,
+            cleanText(body.venue, 120) || cleanText(body.city, 60) || '活动地点',
+            primaryLat,
+            primaryLng,
+            now,
+          )
+          .run()
+      }
       const item = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first()
       return json({ ok: true, item }, { status: 201 })
+    }
+    return methodNotAllowed()
+  }
+
+  const eventLocationsMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)\/locations$/)
+  if (eventLocationsMatch) {
+    const eventId = decodeURIComponent(eventLocationsMatch[1])
+    const event = await env.DB.prepare('SELECT id FROM events WHERE id = ?')
+      .bind(eventId)
+      .first<{ id: string }>()
+    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
+
+    if (request.method === 'GET') {
+      const result = await env.DB.prepare(
+        `SELECT id, name, lat, lng, sort_order AS sortOrder, is_primary AS isPrimary
+           FROM event_locations
+          WHERE event_id = ?
+          ORDER BY sort_order ASC, created_at ASC`,
+      )
+        .bind(eventId)
+        .all()
+      return json({ ok: true, locations: result.results ?? [] })
+    }
+
+    if (request.method === 'PUT') {
+      const payload = await readJson<{ locations?: unknown }>(request)
+      if (!Array.isArray(payload?.locations) || payload.locations.length > 30) {
+        return invalidInput()
+      }
+      const rawLocations = payload.locations
+      const parsed: Array<{ name: string; lat: number; lng: number; isPrimary: boolean }> = []
+      for (const item of rawLocations) {
+        if (!item || typeof item !== 'object') return invalidInput()
+        const value = item as Record<string, unknown>
+        const name = cleanText(value.name, 60)
+        const lat = value.lat
+        const lng = value.lng
+        if (
+          !name ||
+          typeof lat !== 'number' ||
+          !Number.isFinite(lat) ||
+          lat < -90 ||
+          lat > 90 ||
+          typeof lng !== 'number' ||
+          !Number.isFinite(lng) ||
+          lng < -180 ||
+          lng > 180
+        ) {
+          return invalidInput()
+        }
+        parsed.push({ name, lat, lng, isPrimary: value.isPrimary === true })
+      }
+      const primaryIndex = Math.max(
+        0,
+        parsed.findIndex((location) => location.isPrimary),
+      )
+      const now = new Date().toISOString()
+      const statements: D1PreparedStatement[] = [
+        env.DB.prepare('DELETE FROM event_locations WHERE event_id = ?').bind(eventId),
+      ]
+      parsed.forEach((location, index) => {
+        statements.push(
+          env.DB.prepare(
+            `INSERT INTO event_locations
+               (id, event_id, name, lat, lng, sort_order, is_primary, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).bind(
+            `loc-${crypto.randomUUID()}`,
+            eventId,
+            location.name,
+            location.lat,
+            location.lng,
+            index,
+            index === primaryIndex ? 1 : 0,
+            now,
+          ),
+        )
+      })
+      const primary = parsed[primaryIndex] ?? null
+      statements.push(
+        env.DB.prepare(
+          'UPDATE events SET lat = ?, lng = ?, updated_at = ? WHERE id = ?',
+        ).bind(primary?.lat ?? null, primary?.lng ?? null, now, eventId),
+      )
+      await env.DB.batch(statements)
+      const result = await env.DB.prepare(
+        `SELECT id, name, lat, lng, sort_order AS sortOrder, is_primary AS isPrimary
+           FROM event_locations
+          WHERE event_id = ?
+          ORDER BY sort_order ASC, created_at ASC`,
+      )
+        .bind(eventId)
+        .all()
+      return json({ ok: true, locations: result.results ?? [] })
     }
     return methodNotAllowed()
   }
@@ -582,6 +696,42 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .bind(id)
       .first()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    const eventRecord = item as Record<string, unknown>
+    const locationsResult = await env.DB.prepare(
+      `SELECT id, name, lat, lng, sort_order AS sortOrder, is_primary AS isPrimary
+         FROM event_locations
+        WHERE event_id = ?
+        ORDER BY sort_order ASC, created_at ASC`,
+    )
+      .bind(id)
+      .all()
+    const locations = (locationsResult.results ?? []).map((row) => {
+      const value = row as Record<string, unknown>
+      return {
+        id: value.id,
+        name: value.name,
+        lat: value.lat,
+        lng: value.lng,
+        sortOrder: value.sortOrder,
+        isPrimary: Boolean(value.isPrimary),
+      }
+    })
+    if (
+      locations.length === 0 &&
+      typeof eventRecord.lat === 'number' &&
+      typeof eventRecord.lng === 'number' &&
+      Number.isFinite(eventRecord.lat) &&
+      Number.isFinite(eventRecord.lng)
+    ) {
+      locations.push({
+        id: 'primary',
+        name: String(eventRecord.venue || eventRecord.city || '活动地点'),
+        lat: eventRecord.lat,
+        lng: eventRecord.lng,
+        sortOrder: 0,
+        isPrimary: true,
+      })
+    }
     const hallResult = await env.DB.prepare(
       `SELECT m.id, m.title, m.tag, m.created_at AS createdAt,
               e.title AS eventTitle, e.event_date AS eventDate,
@@ -622,7 +772,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt))
       .slice(0, 3)
       .map(({ createdAt: _createdAt, ...entry }) => entry)
-    return json({ ok: true, item, hall })
+    return json({ ok: true, item, hall, locations })
   }
 
   if (url.pathname === '/api/v1/events') {

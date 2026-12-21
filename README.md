@@ -155,6 +155,8 @@ united-observation-log/
 - 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`；互动与投稿要求登录，评论即时公开，名场面和社区动态投稿进入后台审核；
 - 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），贴表情数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
 - 贴表情：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户贴表情后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
+- 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
+- 详情页路线从用户当前位置出发，按最近邻顺序连接全部点位；未授权或无法获取定位时从主位置出发。小地图右下角“导航到这里”指向路线第 1 站，可选择高德、百度、腾讯或苹果地图打开；
 - 活动详情页包含天地图小地图，标出活动所在位置；
 - 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；

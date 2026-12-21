@@ -36,6 +36,20 @@ export interface EventItem {
   attendees: number
 }
 
+export interface EventLocation {
+  id: string
+  name: string
+  lat: number
+  lng: number
+  sortOrder?: number
+  isPrimary: boolean
+}
+
+export interface GeoPoint {
+  lat: number
+  lng: number
+}
+
 export interface NewsItem {
   id: string
   section: 'activity' | 'community'

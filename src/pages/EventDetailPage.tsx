@@ -1,30 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { EventMiniMap } from '../components/EventMiniMap'
 import { Icon } from '../components/Icon'
+import { NavigationSheet } from '../components/NavigationSheet'
 import { MomentSubmitSheet } from '../components/SubmissionSheet'
 import { ApiError, apiRequest } from '../lib/api'
-import type { EventItem, HallSummary } from '../types'
+import { nearestNeighborRoute } from '../lib/navigation'
+import type { EventItem, EventLocation, GeoPoint, HallSummary } from '../types'
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'ready'; item: EventItem; hall: HallSummary[] }
+  | { status: 'ready'; item: EventItem; hall: HallSummary[]; locations: EventLocation[] }
   | { status: 'not_found' }
   | { status: 'error' }
+
+const EMPTY_LOCATIONS: EventLocation[] = []
 
 export function EventDetailPage({ eventId }: { eventId: string }) {
   const [state, setState] = useState<DetailState>({ status: 'loading' })
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [submitOpen, setSubmitOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [userLocation, setUserLocation] = useState<GeoPoint | null>(null)
+  const [geoFailed, setGeoFailed] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; item: EventItem; hall: HallSummary[] }>(
+    apiRequest<{ ok: boolean; item: EventItem; hall: HallSummary[]; locations?: EventLocation[] }>(
       `/api/v1/events/${encodeURIComponent(eventId)}`,
     )
       .then((payload) => {
-        if (!cancelled) setState({ status: 'ready', item: payload.item, hall: payload.hall ?? [] })
+        if (!cancelled) {
+          setState({
+            status: 'ready',
+            item: payload.item,
+            hall: payload.hall ?? [],
+            locations: payload.locations ?? [],
+          })
+        }
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -38,6 +52,45 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       cancelled = true
     }
   }, [eventId])
+
+  const locationCount = state.status === 'ready' ? state.locations.length : 0
+
+  useEffect(() => {
+    if (locationCount < 2 || !('geolocation' in navigator)) return
+    let cancelled = false
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (cancelled) return
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        })
+        setGeoFailed(false)
+      },
+      () => {
+        if (!cancelled) setGeoFailed(true)
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [eventId, locationCount])
+
+  const locations = state.status === 'ready' ? state.locations : EMPTY_LOCATIONS
+  const primaryLocation = locations.find((location) => location.isPrimary) ?? locations[0] ?? null
+  const orderedLocations = useMemo(() => {
+    if (locations.length === 0) return []
+    const start = userLocation ?? (primaryLocation ? { lat: primaryLocation.lat, lng: primaryLocation.lng } : null)
+    return nearestNeighborRoute(start, locations)
+  }, [locations, userLocation, primaryLocation])
+  const navigationTarget = orderedLocations[0] ?? null
+  const geoAvailable = typeof navigator !== 'undefined' && 'geolocation' in navigator
+  const routeLabel = userLocation
+    ? '从当前位置出发 · 直线顺路示意'
+    : geoFailed || !geoAvailable
+      ? '未获取定位，从主位置出发 · 直线顺路示意'
+      : '正在获取当前位置… · 直线顺路示意'
 
   const goBack = () => {
     if (window.history.length > 1) {
@@ -133,17 +186,50 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             )}
           </dl>
 
-          {typeof state.item.lat === 'number' &&
-            typeof state.item.lng === 'number' &&
-            Number.isFinite(state.item.lat) &&
-            Number.isFinite(state.item.lng) && (
-              <section className="event-section event-location-section">
-                <div className="section-heading">
-                  <h2>活动位置</h2>
+          {state.locations.length > 0 && (
+            <section className="event-section event-location-section">
+              <div className="section-heading">
+                <h2>活动位置</h2>
+                {state.locations.length > 1 && <span>{state.locations.length} 个打卡点</span>}
+              </div>
+              <EventMiniMap
+                orderedLocations={orderedLocations}
+                userLocation={userLocation}
+                navigationTarget={navigationTarget}
+                onNavigate={() => setNavOpen(true)}
+                title={state.item.title}
+              />
+              {state.locations.length > 1 && (
+                <div className="route-panel">
+                  <div className="route-panel-head">
+                    <h3>打卡路线</h3>
+                    <span>{routeLabel}</span>
+                  </div>
+                  <ol className="route-list">
+                    {orderedLocations.map((location, index) => (
+                      <li
+                        className={`route-item${
+                          navigationTarget?.id === location.id ? ' is-target' : ''
+                        }`}
+                        key={location.id}
+                      >
+                        <span className="route-index">{index + 1}</span>
+                        <div className="route-copy">
+                          <strong>{location.name}</strong>
+                          <span className="route-tags">
+                            {location.isPrimary && <span className="tag tag--official">主位置</span>}
+                            {navigationTarget?.id === location.id && (
+                              <span className="tag tag--today">路线第 1 站</span>
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-                <EventMiniMap lat={state.item.lat} lng={state.item.lng} title={state.item.title} />
-              </section>
-            )}
+              )}
+            </section>
+          )}
 
           {state.hall.length > 0 && (
             <section className="event-section">
@@ -205,6 +291,10 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             setNotice(message)
           }}
         />
+      )}
+
+      {navOpen && navigationTarget && (
+        <NavigationSheet target={navigationTarget} onClose={() => setNavOpen(false)} />
       )}
     </section>
   )

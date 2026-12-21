@@ -364,7 +364,252 @@ function EventsSection() {
           </div>
         )}
       </div>
+
+      {status === 'ready' && items.length > 0 && <EventLocationsManager events={items} />}
     </div>
+  )
+}
+
+interface LocationRow {
+  key: string
+  name: string
+  lat: string
+  lng: string
+  isPrimary: boolean
+}
+
+interface AdminLocationResponse {
+  id: string
+  name: string
+  lat: number
+  lng: number
+  sortOrder: number
+  isPrimary: number | boolean
+}
+
+function EventLocationsManager({ events }: { events: AdminEventItem[] }) {
+  const [eventId, setEventId] = useState('')
+  const currentEventId = eventId || events[0]?.id || ''
+  const [rows, setRows] = useState<LocationRow[] | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!currentEventId) return
+    let cancelled = false
+    apiRequest<{ ok: boolean; locations: AdminLocationResponse[] }>(
+      `/api/v1/admin/events/${encodeURIComponent(currentEventId)}/locations`,
+    )
+      .then((payload) => {
+        if (cancelled) return
+        setRows(
+          (payload.locations ?? []).map((location) => ({
+            key: location.id,
+            name: location.name,
+            lat: String(location.lat),
+            lng: String(location.lng),
+            isPrimary: Boolean(location.isPrimary),
+          })),
+        )
+        setError('')
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setRows([])
+        setError(errorText(errorCode(err)))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [currentEventId])
+
+  const selectEvent = (nextId: string) => {
+    setEventId(nextId)
+    setRows(null)
+    setError('')
+    setNotice('')
+  }
+
+  const addRow = () => {
+    setRows((current) => {
+      const list = current ?? []
+      return [
+        ...list,
+        {
+          key: `new-${crypto.randomUUID()}`,
+          name: '',
+          lat: '',
+          lng: '',
+          isPrimary: list.length === 0,
+        },
+      ]
+    })
+  }
+
+  const updateRow = (key: string, patch: Partial<LocationRow>) => {
+    setRows((current) =>
+      (current ?? []).map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    )
+  }
+
+  const makePrimary = (key: string) => {
+    setRows((current) =>
+      (current ?? []).map((row) => ({ ...row, isPrimary: row.key === key })),
+    )
+  }
+
+  const removeRow = (key: string) => {
+    setRows((current) => {
+      const next = (current ?? []).filter((row) => row.key !== key)
+      if (next.length > 0 && !next.some((row) => row.isPrimary)) {
+        next[0] = { ...next[0], isPrimary: true }
+      }
+      return next
+    })
+  }
+
+  const save = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
+    if (!rows || rows.length === 0) {
+      setError('请至少添加一个打卡点。')
+      return
+    }
+    const parsed = rows.map((row) => ({
+      name: row.name.trim(),
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      isPrimary: row.isPrimary,
+    }))
+    if (
+      parsed.some(
+        (row) =>
+          !row.name ||
+          !Number.isFinite(row.lat) ||
+          !Number.isFinite(row.lng) ||
+          row.lat < -90 ||
+          row.lat > 90 ||
+          row.lng < -180 ||
+          row.lng > 180,
+      )
+    ) {
+      setError('请填写完整的名称和有效经纬度。')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload = await apiRequest<{ ok: boolean; locations: AdminLocationResponse[] }>(
+        `/api/v1/admin/events/${encodeURIComponent(currentEventId)}/locations`,
+        { method: 'PUT', body: JSON.stringify({ locations: parsed }) },
+      )
+      setRows(
+        (payload.locations ?? []).map((location) => ({
+          key: location.id,
+          name: location.name,
+          lat: String(location.lat),
+          lng: String(location.lng),
+          isPrimary: Boolean(location.isPrimary),
+        })),
+      )
+      setNotice('点位已保存。')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="admin-form location-manager" onSubmit={save}>
+      <div className="admin-form-head">
+        <div>
+          <h2>活动点位</h2>
+          <p className="location-manager-hint">WGS84 经纬度；大地图只显示主位置，详情页显示全部点位和路线。</p>
+        </div>
+        <button className="admin-small-button" type="submit" disabled={busy || rows === null}>
+          <Icon name="check" size={15} />
+          {busy ? '保存中…' : '保存点位'}
+        </button>
+      </div>
+
+      <label className="field">
+        <span>选择活动</span>
+        <select value={currentEventId} onChange={(event) => selectEvent(event.target.value)}>
+          {events.map((item) => (
+            <option value={item.id} key={item.id}>
+              {item.event_date} · {item.title}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {rows === null ? (
+        <p className="admin-message">正在读取点位…</p>
+      ) : (
+        <div className="location-rows">
+          {rows.map((row, index) => (
+            <div className="location-row" key={row.key}>
+              <div className="location-row-head">
+                <strong>点位 {index + 1}</strong>
+                <label className="location-primary">
+                  <input
+                    type="radio"
+                    name="admin-primary-location"
+                    checked={row.isPrimary}
+                    onChange={() => makePrimary(row.key)}
+                  />
+                  主位置
+                </label>
+                <button
+                  type="button"
+                  className="admin-small-button location-remove"
+                  onClick={() => removeRow(row.key)}
+                >
+                  删除
+                </button>
+              </div>
+              <div className="admin-grid location-fields">
+                <label className="field admin-field-wide">
+                  <span>名称</span>
+                  <input
+                    value={row.name}
+                    onChange={(event) => updateRow(row.key, { name: event.target.value })}
+                    placeholder="例如：徐汇滨江集合点"
+                  />
+                </label>
+                <label className="field">
+                  <span>纬度</span>
+                  <input
+                    value={row.lat}
+                    onChange={(event) => updateRow(row.key, { lat: event.target.value })}
+                    placeholder="31.1854"
+                    inputMode="decimal"
+                  />
+                </label>
+                <label className="field">
+                  <span>经度</span>
+                  <input
+                    value={row.lng}
+                    onChange={(event) => updateRow(row.key, { lng: event.target.value })}
+                    placeholder="121.4628"
+                    inputMode="decimal"
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+          <button type="button" className="admin-small-button location-add" onClick={addRow}>
+            <Icon name="plus" size={15} />
+            添加点位
+          </button>
+        </div>
+      )}
+
+      {notice && <p className="form-success">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </form>
   )
 }
 
