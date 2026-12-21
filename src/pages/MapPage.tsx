@@ -4,6 +4,8 @@ import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TDT_ATTRIBUTION = '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>'
+const OSM_ATTRIBUTION = '&copy; OpenStreetMap contributors'
 
 // Tianditu browser key. Tianditu may require the security key (sk) in addition
 // to the API key (tk); when tiles fail the map falls back to OpenStreetMap.
@@ -23,9 +25,9 @@ function tiandituUrl(layer: 'vec' | 'cva') {
 const markerIcon = L.divIcon({
   className: 'obs-marker',
   html: '<span class="obs-marker-dot"></span>',
-  iconSize: [24, 24],
-  iconAnchor: [12, 12],
-  popupAnchor: [0, -12],
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+  popupAnchor: [0, -10],
 })
 
 function hasCoordinates(event: EventItem): event is EventItem & { lat: number; lng: number } {
@@ -72,8 +74,20 @@ export function MapPage() {
       minZoom: 2,
       maxZoom: 12,
       worldCopyJump: true,
-      attributionControl: true,
+      attributionControl: false,
     })
+
+    // Leaflet's default prefix puts "Leaflet" before the map provider. The
+    // custom control keeps the provider attribution as the only credit.
+    const attribution = L.control
+      .attribution({ position: 'bottomright', prefix: false })
+      .addTo(map)
+    let currentAttribution = ''
+    const setAttribution = (text: string) => {
+      if (currentAttribution) attribution.removeAttribution(currentAttribution)
+      attribution.addAttribution(text)
+      currentAttribution = text
+    }
 
     let fallbackAdded = false
     const tdtLayers: L.TileLayer[] = []
@@ -86,13 +100,14 @@ export function MapPage() {
       L.tileLayer(OSM_TILE_URL, {
         minZoom: 3,
         maxZoom: 18,
-        attribution: '&copy; OpenStreetMap contributors',
+        className: 'osm-base',
       })
         .on('tileerror', () => {
           osmErrors += 1
           if (osmErrors >= 4) setTilesFailed(true)
         })
         .addTo(map)
+      setAttribution(OSM_ATTRIBUTION)
     }
 
     let tileErrors = 0
@@ -106,18 +121,19 @@ export function MapPage() {
         minZoom: 3,
         maxZoom: 18,
         subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
-        attribution: '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>',
+        className: 'tdt-base',
       })
       const labelLayer = L.tileLayer(tiandituUrl('cva'), {
         minZoom: 3,
         maxZoom: 18,
         subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
         zIndex: 410,
-        attribution: '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>',
+        className: 'tdt-label',
       })
       tdtLayers.push(baseLayer, labelLayer)
       baseLayer.on('tileerror', handleTileError).addTo(map)
       labelLayer.on('tileerror', handleTileError).addTo(map)
+      setAttribution(TDT_ATTRIBUTION)
     } else {
       addOsmFallback()
     }
