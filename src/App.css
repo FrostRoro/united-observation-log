@@ -1266,6 +1266,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
+  margin-bottom: 20px;
 }
 
 .activities-head-actions {
@@ -1304,9 +1305,19 @@
   height: 36px;
   min-height: 0;
   padding: 0 12px;
+  color: var(--cyan);
   font-size: 11px;
+  border: 1px solid var(--line);
   border-radius: 11px;
+  background: var(--surface-soft);
+  box-shadow: none;
   white-space: nowrap;
+}
+
+.activities-publish:hover {
+  color: var(--cyan);
+  border-color: var(--line-strong);
+  background: var(--chip-bg);
 }
 
 .activities-head .page-header {
@@ -3929,6 +3940,7 @@
 
   .activities-head {
     align-items: center;
+    margin-bottom: 26px;
   }
 
   .activities-head .page-header {
