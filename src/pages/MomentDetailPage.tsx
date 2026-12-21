@@ -28,9 +28,32 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; item: MomentDetail }>(`/api/v1/hall/${encodeURIComponent(momentId)}`)
+    apiRequest<{
+      ok: boolean
+      item: MomentDetail
+      comments?: MomentComment[]
+      reactionCounts?: MomentDetail['reactionCounts']
+      myRating?: number | null
+      myReactions?: ReactionKind[]
+      viewer?: MomentDetail['viewer']
+      ratingCount?: number
+      ratingAverage?: number | null
+    }>(`/api/v1/hall/${encodeURIComponent(momentId)}`)
       .then((payload) => {
-        if (!cancelled) setState({ status: 'ready', item: payload.item })
+        if (cancelled) return
+        setState({
+          status: 'ready',
+          item: {
+            ...payload.item,
+            comments: payload.comments ?? [],
+            reactionCounts: payload.reactionCounts ?? { laugh: 0, iconic: 0, moved: 0 },
+            myRating: payload.myRating ?? null,
+            myReactions: payload.myReactions ?? [],
+            viewer: payload.viewer ?? null,
+            ratingCount: payload.ratingCount ?? 0,
+            ratingAverage: payload.ratingAverage ?? null,
+          },
+        })
       })
       .catch((error: unknown) => {
         if (cancelled) return
