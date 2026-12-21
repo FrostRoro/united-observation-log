@@ -477,29 +477,29 @@
 }
 
 .map-leaflet .tdt-base {
-  filter: saturate(0.58) contrast(0.68) brightness(1.06);
-  opacity: 0.9;
+  filter: saturate(0.45) contrast(0.5) brightness(1.12);
+  opacity: 0.6;
 }
 
 .map-leaflet .tdt-label {
-  filter: saturate(0.65) contrast(0.76);
-  opacity: 0.5;
+  filter: saturate(0.4) contrast(0.6);
+  opacity: 0.42;
 }
 
 .map-leaflet .osm-base {
-  filter: saturate(0.55) contrast(0.74) brightness(1.04);
-  opacity: 0.9;
+  filter: saturate(0.45) contrast(0.6) brightness(1.05);
+  opacity: 0.6;
 }
 
 :root[data-theme='dark'] .map-leaflet .tdt-base,
 :root[data-theme='dark'] .map-leaflet .osm-base {
-  filter: invert(1) hue-rotate(180deg) saturate(0.5) contrast(0.7) brightness(0.8);
-  opacity: 0.76;
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.5) brightness(0.85);
+  opacity: 0.58;
 }
 
 :root[data-theme='dark'] .map-leaflet .tdt-label {
-  filter: invert(1) hue-rotate(180deg) saturate(0.45) contrast(0.72) brightness(0.9);
-  opacity: 0.42;
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.65) brightness(0.95);
+  opacity: 0.38;
 }
 
 .map-overlay {
