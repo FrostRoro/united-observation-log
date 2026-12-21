@@ -79,7 +79,11 @@ function App() {
         </div>
       </header>
 
-      <main className="app-main">
+      <main
+        className={`app-main${
+          route.name === 'tab' && route.tab === 'map' ? ' app-main--map' : ''
+        }`}
+      >
         {route.name === 'event' ? (
           <EventDetailPage key={route.id} eventId={route.id} />
         ) : route.name === 'moment' ? (

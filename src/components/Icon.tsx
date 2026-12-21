@@ -19,6 +19,9 @@ export type IconName =
   | 'back'
   | 'list'
   | 'chevron'
+  | 'clock'
+  | 'pin'
+  | 'minus'
 
 const icons: Record<IconName, ReactNode> = {
   calendar: (
@@ -112,6 +115,19 @@ const icons: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="M9 5.5l6.5 6.5L9 18.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 1.8" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s7-5.8 7-11a7 7 0 1 0-14 0c0 5.2 7 11 7 11Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  minus: <path d="M5 12h14" />,
 }
 
 export function Icon({
