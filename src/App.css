@@ -1397,6 +1397,10 @@
   margin-bottom: 18px;
 }
 
+.segmented.activity-segment--compact {
+  margin: 0;
+}
+
 .calendar-card {
   margin-bottom: 20px;
   padding: 16px;
@@ -3934,6 +3938,7 @@
   .activities-head-actions {
     height: 44px;
     align-items: center;
+    margin-top: 0;
   }
 
   .activity-segment--compact {
