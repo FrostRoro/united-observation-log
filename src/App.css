@@ -1956,13 +1956,12 @@
 }
 
 .hall-card:hover {
-  transform: translateY(-3px);
   border-color: var(--line-strong);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
 }
 
 .hall-card:active {
-  transform: translateY(-1px) scale(0.995);
+  border-color: var(--line-strong);
 }
 
 .hall-rank {
@@ -2102,7 +2101,7 @@
   overflow-y: auto;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
-  background: var(--surface-strong);
+  background: var(--bg);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
 }
 
