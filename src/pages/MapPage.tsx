@@ -148,6 +148,7 @@ export function MapPage({ theme }: { theme: Theme }) {
       L.tileLayer(OSM_TILE_URL, {
         minZoom: 3,
         maxZoom: 18,
+        detectRetina: true,
         className: 'osm-base',
       })
         .on('tileerror', () => {
@@ -168,12 +169,14 @@ export function MapPage({ theme }: { theme: Theme }) {
       const baseLayer = L.tileLayer(tiandituUrl('vec'), {
         minZoom: 3,
         maxZoom: 18,
+        detectRetina: true,
         subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
         className: 'tdt-base',
       })
       const labelLayer = L.tileLayer(tiandituUrl('cva'), {
         minZoom: 3,
         maxZoom: 18,
+        detectRetina: true,
         subdomains: ['0', '1', '2', '3', '4', '5', '6', '7'],
         zIndex: 410,
         className: 'tdt-label',
