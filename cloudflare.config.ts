@@ -22,6 +22,14 @@ export default defineConfig(({ mode }) => {
           id: isProduction ? productionDatabaseId : stagingDatabaseId,
           name: isProduction ? 'unitedobs-prod' : 'unitedobs-staging',
         }),
+        RESEND_API_KEY: bindings.secret(),
+        APP_ORIGIN: bindings.text(
+          isProduction
+            ? 'https://log.unitedobs.com'
+            : mode === 'staging'
+              ? 'https://staging.unitedobs.com'
+              : 'http://localhost:5173',
+        ),
       },
     },
   }

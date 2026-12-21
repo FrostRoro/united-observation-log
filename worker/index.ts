@@ -15,9 +15,16 @@ import {
   type IdentityRow,
   type UserRow,
 } from './auth'
+import {
+  issueVerificationEmail,
+  lastVerificationEmailAt,
+  verificationEmailsInLastHour,
+  verifyEmailToken,
+} from './email'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { uidFromIndex } from './uid'
+import { verificationPage } from './verify-page'
 
 export type { Env }
 
@@ -25,6 +32,10 @@ const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, 
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
 const forbidden = () => json({ ok: false, error: 'forbidden' }, { status: 403 })
 const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status: 400 })
+
+const VERIFICATION_COOLDOWN_MS = 60 * 1000
+const VERIFICATION_HOURLY_LIMIT = 3
+const SITE_URL_FALLBACK = 'https://log.unitedobs.com'
 
 async function requireAdmin(request: Request, env: Env): Promise<{ user: UserRow } | Response> {
   const user = await getSessionUser(request, env)
@@ -53,6 +64,15 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
         { id: 'qq', label: 'QQ', enabled: false },
       ],
     })
+  }
+
+  if (path === '/api/v1/auth/verify-email') {
+    if (request.method !== 'GET') return methodNotAllowed()
+    const token = url.searchParams.get('token')?.trim() ?? ''
+    const appOrigin = env.APP_ORIGIN ?? SITE_URL_FALLBACK
+    if (!token) return verificationPage('invalid', appOrigin)
+    const result = await verifyEmailToken(env, token)
+    return verificationPage(result, appOrigin)
   }
 
   if (path === '/api/v1/auth/register') {
@@ -102,8 +122,9 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
     const token = await createSession(env, uid)
     const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first<UserRow>()
     if (!user) return json({ ok: false, error: 'registration_failed' }, { status: 500 })
+    const verificationEmailSent = await issueVerificationEmail(env, user)
     return json(
-      { ok: true, user: toPublicUser(user) },
+      { ok: true, user: toPublicUser(user), verificationEmailSent },
       { status: 201, headers: { 'Set-Cookie': sessionCookie(request, token, SESSION_TTL_MS / 1000) } },
     )
   }
@@ -134,6 +155,37 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
     if (request.method !== 'POST') return methodNotAllowed()
     await deleteSession(request, env)
     return json({ ok: true }, { headers: { 'Set-Cookie': clearedSessionCookie(request) } })
+  }
+
+  if (path === '/api/v1/auth/resend-verification') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    if (!user.email) return json({ ok: false, error: 'email_unavailable' }, { status: 400 })
+    if (user.email_verified_at) return json({ ok: true, alreadyVerified: true })
+
+    const lastSentAt = await lastVerificationEmailAt(env, user.id)
+    if (lastSentAt) {
+      const elapsed = Date.now() - Date.parse(lastSentAt)
+      if (elapsed >= 0 && elapsed < VERIFICATION_COOLDOWN_MS) {
+        const retryAfter = Math.ceil((VERIFICATION_COOLDOWN_MS - elapsed) / 1000)
+        return json(
+          { ok: false, error: 'verification_rate_limited', retryAfterSeconds: retryAfter },
+          { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+        )
+      }
+    }
+
+    if ((await verificationEmailsInLastHour(env, user.id)) >= VERIFICATION_HOURLY_LIMIT) {
+      return json(
+        { ok: false, error: 'verification_rate_limited', retryAfterSeconds: 3600 },
+        { status: 429, headers: { 'Retry-After': '3600' } },
+      )
+    }
+
+    const sent = await issueVerificationEmail(env, user)
+    if (!sent) return json({ ok: false, error: 'email_send_failed' }, { status: 502 })
+    return json({ ok: true })
   }
 
   if (path.startsWith('/api/v1/auth/bind/')) {

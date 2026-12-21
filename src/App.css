@@ -723,10 +723,22 @@
   background: var(--surface);
 }
 
+.profile-email-status {
+  margin: 7px 0 0;
+}
+
 .profile-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   margin: -2px 0 14px;
+}
+
+.profile-notice {
+  margin: -6px 0 14px;
+  text-align: right;
 }
 
 .secondary-button {

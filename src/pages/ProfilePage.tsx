@@ -19,6 +19,12 @@ const errorText = (code: string): string => {
       return '密码需要 8 到 128 位'
     case 'invalid_input':
       return '请检查填写内容'
+    case 'email_unavailable':
+      return '账号未绑定邮箱'
+    case 'verification_rate_limited':
+      return '验证邮件发送过于频繁，请稍后再试'
+    case 'email_send_failed':
+      return '验证邮件发送失败，请稍后再试'
     case 'network_error':
       return '网络异常，请稍后再试'
     default:
@@ -38,6 +44,10 @@ export function ProfilePage() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [verificationStatus, setVerificationStatus] = useState<{
+    kind: 'success' | 'error'
+    message: string
+  } | null>(null)
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [editOpen, setEditOpen] = useState(false)
@@ -77,7 +87,11 @@ export function ProfilePage() {
     setBusy(true)
     setError('')
     try {
-      const payload = await apiRequest<{ ok: boolean; user: User }>(
+      const payload = await apiRequest<{
+        ok: boolean
+        user: User
+        verificationEmailSent?: boolean
+      }>(
         mode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register',
         { method: 'POST', body: JSON.stringify({ email, password }) },
       )
@@ -86,8 +100,44 @@ export function ProfilePage() {
       setAvatarUrl(payload.user.avatarUrl ?? '')
       setPassword('')
       setEditOpen(false)
+      if (mode === 'register') {
+        setVerificationStatus(
+          payload.verificationEmailSent === false
+            ? {
+                kind: 'error',
+                message: '账号已创建，但验证邮件发送失败；请稍后在“我的”页面重发。',
+              }
+            : {
+                kind: 'success',
+                message: '验证邮件已发送，请查收邮箱并点击验证链接。',
+              },
+        )
+      } else {
+        setVerificationStatus(null)
+      }
     } catch (err) {
       setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resendVerification = async () => {
+    setBusy(true)
+    setVerificationStatus(null)
+    try {
+      const payload = await apiRequest<{ ok: boolean; alreadyVerified?: boolean }>(
+        '/api/v1/auth/resend-verification',
+        { method: 'POST' },
+      )
+      if (payload.alreadyVerified) {
+        setUser((current) => (current ? { ...current, emailVerified: true } : current))
+        setVerificationStatus({ kind: 'success', message: '邮箱已经验证，无需重复发送。' })
+      } else {
+        setVerificationStatus({ kind: 'success', message: '验证邮件已发送，请查收邮箱。' })
+      }
+    } catch (err) {
+      setVerificationStatus({ kind: 'error', message: errorText(errorCode(err)) })
     } finally {
       setBusy(false)
     }
@@ -136,6 +186,7 @@ export function ProfilePage() {
       setEmail('')
       setPassword('')
       setEditOpen(false)
+      setVerificationStatus(null)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -237,6 +288,11 @@ export function ProfilePage() {
           <p className="profile-uid">{user.uid}</p>
           <h2>{user.displayName}</h2>
           <p className="profile-email">{user.email}</p>
+          <p className="profile-email-status">
+            <span className={user.emailVerified ? 'chip' : 'chip chip--muted'}>
+              {user.emailVerified ? '已验证' : '未验证'}
+            </span>
+          </p>
         </div>
         <button
           type="button"
@@ -251,11 +307,34 @@ export function ProfilePage() {
       </div>
 
       <div className="profile-actions">
+        {!user.emailVerified && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={resendVerification}
+            disabled={busy || !user.email}
+          >
+            {busy ? '请稍候…' : '重新发送验证邮件'}
+          </button>
+        )}
         <button type="button" className="secondary-button" onClick={openEdit}>
           <Icon name="edit" size={15} />
           编辑资料
         </button>
       </div>
+      {verificationStatus && (
+        <p
+          className={
+            verificationStatus.kind === 'success'
+              ? 'form-success profile-notice'
+              : 'form-error profile-notice'
+          }
+          role="status"
+          aria-live="polite"
+        >
+          {verificationStatus.message}
+        </p>
+      )}
 
       <div className="profile-features">
         <div className="profile-feature">

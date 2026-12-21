@@ -6,6 +6,7 @@ export interface User {
   uid: string
   displayName: string
   email: string | null
+  emailVerified: boolean
   avatarUrl: string | null
   role: UserRole
   createdAt: string

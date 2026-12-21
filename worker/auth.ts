@@ -15,6 +15,7 @@ export interface UserRow {
   avatar_url: string | null
   role: UserRole
   status: string
+  email_verified_at: string | null
   created_at: string
   updated_at: string
 }
@@ -23,6 +24,7 @@ export interface PublicUser {
   uid: string
   displayName: string
   email: string | null
+  emailVerified: boolean
   avatarUrl: string | null
   role: UserRole
   createdAt: string
@@ -39,6 +41,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     uid: `#${row.id}`,
     displayName: row.display_name,
     email: row.email,
+    emailVerified: row.email_verified_at !== null,
     avatarUrl: row.avatar_url,
     role: row.role,
     createdAt: row.created_at,
@@ -164,7 +167,7 @@ export async function getSessionUser(request: Request, env: Env): Promise<UserRo
   const id = await hashSessionToken(token)
   const row = await env.DB.prepare(
     `SELECT u.id, u.display_name, u.email, u.password_hash, u.avatar_url,
-            u.role, u.status, u.created_at, u.updated_at, s.expires_at
+            u.role, u.status, u.email_verified_at, u.created_at, u.updated_at, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,

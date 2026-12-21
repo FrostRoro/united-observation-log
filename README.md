@@ -19,6 +19,7 @@
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
 - 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
+- 注册后发送一次性邮箱验证邮件，个人页显示验证状态并支持重新发送；
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
 - 独立管理后台：概览、活动录入、资讯录入、投稿审核、用户列表；
 - Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
@@ -33,6 +34,7 @@ staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.united
 ## 账号与权限
 
 - 登录方式：邮箱 + 密码；密码使用 PBKDF2-HMAC-SHA256 哈希存储；会话使用 HttpOnly Cookie，有效期 30 天。
+- 邮箱验证：注册后发送验证邮件，链接 24 小时内有效且只能使用一次；个人页显示“已验证 / 未验证”状态并支持重新发送。未验证不阻止登录，以免影响既有账号。
 - 其他渠道：`login_identities` 表与 `GET /api/v1/auth/providers` 已预留；`POST /api/v1/auth/bind/:provider` 当前返回 `provider_not_configured`，供后续接入微信、QQ 等。
 - UID 规则：`#0000`–`#9999` 先使用纯数字；之后从第一位开始使用字母，顺序为 `#A000`–`#A999` … `#Z999`，然后 `#AA00`– …，直至 `#ZZZZ`。
 - 默认昵称为 `联合观测者#UID`。头像地址与昵称都可在“我的”页面修改。
@@ -63,6 +65,7 @@ staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人�
 - 部署：Cloudflare Workers + Workers Static Assets
 - CLI：Cloudflare `cf` CLI（不使用 Wrangler 配置文件）
 - 数据库：Cloudflare D1
+- 邮件：Resend 模板 `verify-email`，发信域名 `mail.unitedobs.com`；Worker secret `RESEND_API_KEY`
 - 仓储：GitHub
 
 ## 本地开发
@@ -146,7 +149,7 @@ united-observation-log/
 
 - 统一使用 `/api/v1/...` 前缀；
 - 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
-- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/auth/providers`；
+- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/auth/providers`；
 - 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
 - 后续模块：地图点位、用户投稿、打卡、评分、评论、通知与更多审核能力；
@@ -157,5 +160,5 @@ united-observation-log/
 1. 为资讯增加详情页；
 2. 实现用户端活动投稿、神人榜投稿与社区动态投稿表单；
 3. 实现打卡、评分、表情与评论；
-4. 接入微信/QQ 等渠道登录绑定与邮箱验证；
+4. 接入微信/QQ 等渠道登录绑定；
 5. 把 `www.unitedobs.com` / 裸域名交给后续的社群主站，并完成真机测速和上线前检查。
