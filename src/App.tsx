@@ -7,7 +7,9 @@ import { EventDetailPage } from './pages/EventDetailPage'
 import { HallPage } from './pages/HallPage'
 import { MapPage } from './pages/MapPage'
 import { MomentDetailPage } from './pages/MomentDetailPage'
+import { NewsDetailPage } from './pages/NewsDetailPage'
 import { NewsPage } from './pages/NewsPage'
+import { OnlineStationPage } from './pages/OnlineStationPage'
 import { ProfilePage } from './pages/ProfilePage'
 import type { TabKey } from './types'
 
@@ -23,6 +25,8 @@ type Route =
   | { name: 'tab'; tab: TabKey }
   | { name: 'event'; id: string }
   | { name: 'moment'; id: string }
+  | { name: 'news'; id: string }
+  | { name: 'online' }
 
 const isTabKey = (value: string): value is TabKey => tabs.some((tab) => tab.key === value)
 
@@ -36,6 +40,11 @@ function parseRoute(): Route {
     const id = decodeURIComponent(value.slice('moment/'.length))
     if (id) return { name: 'moment', id }
   }
+  if (value.startsWith('news/')) {
+    const id = decodeURIComponent(value.slice('news/'.length))
+    if (id) return { name: 'news', id }
+  }
+  if (value === 'online') return { name: 'online' }
   return { name: 'tab', tab: isTabKey(value) ? value : 'map' }
 }
 
@@ -88,6 +97,10 @@ function App() {
           <EventDetailPage key={route.id} eventId={route.id} />
         ) : route.name === 'moment' ? (
           <MomentDetailPage key={route.id} momentId={route.id} />
+        ) : route.name === 'news' ? (
+          <NewsDetailPage key={route.id} newsId={route.id} />
+        ) : route.name === 'online' ? (
+          <OnlineStationPage />
         ) : (
           <>
             {route.tab === 'activities' && <ActivitiesPage />}

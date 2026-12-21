@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
+import { MomentSubmitSheet } from '../components/SubmissionSheet'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem, HallSummary } from '../types'
 
@@ -13,6 +14,8 @@ type DetailState =
 export function EventDetailPage({ eventId }: { eventId: string }) {
   const [state, setState] = useState<DetailState>({ status: 'loading' })
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const [submitOpen, setSubmitOpen] = useState(false)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -40,6 +43,21 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       window.history.back()
     } else {
       window.location.hash = '#map'
+    }
+  }
+
+  const share = async () => {
+    const url = window.location.href
+    setNotice('')
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: '联合观测日志', url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        setNotice('活动链接已复制。')
+      }
+    } catch {
+      // Closing the share sheet is not an error worth showing.
     }
   }
 
@@ -146,7 +164,34 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             </div>
             <p className="event-description">{state.item.description || '—'}</p>
           </section>
+
+          <div className="event-actions">
+            <button type="button" className="secondary-button" onClick={share}>
+              <Icon name="share" size={16} />
+              分享活动
+            </button>
+            <button type="button" className="primary-button" onClick={() => setSubmitOpen(true)}>
+              <Icon name="send" size={16} />
+              投稿本期名场面
+            </button>
+          </div>
+          {notice && (
+            <p className="form-success event-notice" role="status">
+              {notice}
+            </p>
+          )}
         </>
+      )}
+
+      {submitOpen && (
+        <MomentSubmitSheet
+          initialEventId={eventId}
+          onClose={() => setSubmitOpen(false)}
+          onSubmitted={(message) => {
+            setSubmitOpen(false)
+            setNotice(message)
+          }}
+        />
       )}
     </section>
   )

@@ -15,7 +15,9 @@
 - 地图页为全页地图：顶部活动筛选、左侧缩放，底部活动信息浮窗；点击浮窗或点位进入活动详情；底图使用天地图（矢量底图 + 注记），天地图请求失败时自动回退 OpenStreetMap；
 - 活动页恢复演示版的**日历 / 时间轴**切换、分类筛选、月份切换与日期选择；
 - 活动详情页使用演示版风格的渐变封面、标签、日期时间地点、本期神人榜与活动介绍；后台活动录入支持经纬度；
-- 神人榜条目可进入神人事件详情页，查看事件信息与关联活动；
+- 神人榜条目可进入神人事件详情页，查看事件信息、评分、表态与评论，并关联到活动；
+- 神人榜支持登录用户投稿名场面；资讯支持社区动态投稿与详情页；线上观测站为静态展示页；
+- 个人页显示投稿、评论、评分统计，可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
 - 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
@@ -29,7 +31,7 @@
 
 staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.unitedobs.com`；生产：`https://log.unitedobs.com`，后台 `https://admin.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用自定义域名。
 
-尚未接入：资讯详情、用户端投稿/打卡/评分/评论、微信与 QQ 登录绑定、完整内容审核流程。下一步会按模块逐步加入。
+尚未接入：打卡、微信与 QQ 登录绑定、完整的评论管理能力。打卡按当前产品决定暂不实现；微信 / QQ 登录绑定按原规划后续接入。
 
 ## 账号与权限
 
@@ -148,8 +150,9 @@ united-observation-log/
 ## API 约定
 
 - 统一使用 `/api/v1/...` 前缀；
-- 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/hall`；
-- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/auth/providers`；
+- 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/news/:id`、`GET /api/v1/hall`、`GET /api/v1/hall/:id`；
+- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`；互动与投稿要求登录，评论即时公开，名场面和社区动态投稿进入后台审核；
 - 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
 - 后续模块：地图点位、用户投稿、打卡、评分、评论、通知与更多审核能力；

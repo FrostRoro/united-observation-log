@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
-import type { User } from '../types'
+import type { MyStats, MySubmissions, User } from '../types'
 
 type AuthMode = 'login' | 'register'
 
@@ -51,6 +51,8 @@ export function ProfilePage() {
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [editOpen, setEditOpen] = useState(false)
+  const [stats, setStats] = useState<MyStats | null>(null)
+  const [submissions, setSubmissions] = useState<MySubmissions | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -81,6 +83,29 @@ export function ProfilePage() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [editOpen])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    Promise.all([
+      apiRequest<{ ok: boolean; stats: MyStats }>('/api/v1/me/stats'),
+      apiRequest<{ ok: boolean } & MySubmissions>('/api/v1/me/submissions'),
+    ])
+      .then(([statsPayload, submissionsPayload]) => {
+        if (cancelled) return
+        setStats(statsPayload.stats)
+        setSubmissions({ moment: submissionsPayload.moment ?? [], news: submissionsPayload.news ?? [] })
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStats(null)
+          setSubmissions(null)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
 
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -187,6 +212,8 @@ export function ProfilePage() {
       setPassword('')
       setEditOpen(false)
       setVerificationStatus(null)
+      setStats(null)
+      setSubmissions(null)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -338,26 +365,92 @@ export function ProfilePage() {
         </p>
       )}
 
-      <div className="profile-features">
-        <div className="profile-feature">
-          <span className="profile-feature-icon">
-            <Icon name="calendar" size={18} />
-          </span>
-          <div>
-            <h3>我的观测记录</h3>
-          </div>
-          <span className="chip chip--muted">未开放</span>
+      <div className="profile-stats">
+        <div>
+          <b>{stats ? stats.moments + stats.news : '—'}</b>
+          <span>我的投稿</span>
         </div>
-        <div className="profile-feature">
-          <span className="profile-feature-icon">
-            <Icon name="spark" size={18} />
-          </span>
-          <div>
-            <h3>我的评分与投稿</h3>
-          </div>
-          <span className="chip chip--muted">未开放</span>
+        <div>
+          <b>{stats ? stats.comments : '—'}</b>
+          <span>我的评论</span>
+        </div>
+        <div>
+          <b>{stats ? stats.ratings : '—'}</b>
+          <span>我的评分</span>
         </div>
       </div>
+
+      <section className="profile-section">
+        <div className="section-heading">
+          <h2>我的投稿</h2>
+          <span>等待审核的记录</span>
+        </div>
+        {!submissions || submissions.moment.length + submissions.news.length === 0 ? (
+          <p className="profile-empty">还没有投稿</p>
+        ) : (
+          <div className="my-submissions">
+            {submissions.moment.map((item) => (
+              <article className="my-submission" key={`moment-${item.id}`}>
+                <div>
+                  <span className="event-tags">
+                    <span className="tag tag--fan">名场面</span>
+                    <span className={`tag tag--${item.status}`}>
+                      {item.status === 'approved'
+                        ? '已通过'
+                        : item.status === 'rejected'
+                          ? '未通过'
+                          : '待审核'}
+                    </span>
+                  </span>
+                  <strong>{item.title}</strong>
+                  <small>{item.eventTitle || '关联活动'}</small>
+                  {item.reviewNote && <p>审核说明：{item.reviewNote}</p>}
+                </div>
+                {item.status === 'approved' && (
+                  <a className="my-submission-link" href="#hall">
+                    查看
+                  </a>
+                )}
+              </article>
+            ))}
+            {submissions.news.map((item) => (
+              <article className="my-submission" key={`news-${item.id}`}>
+                <div>
+                  <span className="event-tags">
+                    <span className="tag tag--fan">{item.category}</span>
+                    <span className={`tag tag--${item.status}`}>
+                      {item.status === 'approved'
+                        ? '已通过'
+                        : item.status === 'rejected'
+                          ? '未通过'
+                          : '待审核'}
+                    </span>
+                  </span>
+                  <strong>{item.title}</strong>
+                  <small>社区动态</small>
+                  {item.reviewNote && <p>审核说明：{item.reviewNote}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="profile-section">
+        <div className="section-heading">
+          <h2>让观测站继续运转</h2>
+          <span>全站免费</span>
+        </div>
+        <div className="support-card">
+          <div className="event-tags">
+            <span className="tag tag--fan">自愿赞助</span>
+            <span className="tag tag--today">无付费功能</span>
+          </div>
+          <p>
+            联合观测日志对所有观测者完全免费：不卖榜单位置，不接开屏广告。服务器、域名和内容审核的成本，由观测者们自愿赞助覆盖。
+          </p>
+        </div>
+      </section>
 
       <footer className="app-footer">
         <span>开发与运营：神椿市联合观测站</span>

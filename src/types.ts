@@ -48,6 +48,32 @@ export interface NewsItem {
   published_at: string
 }
 
+export interface NewsDetail extends NewsItem {
+  body: string
+}
+
+export type ReactionKind = 'laugh' | 'iconic' | 'moved'
+
+export interface ReactionCounts {
+  laugh: number
+  iconic: number
+  moved: number
+}
+
+export interface MomentComment {
+  id: string
+  body: string
+  createdAt: string
+  userName: string
+  userUid: string
+}
+
+export interface Viewer {
+  id?: string
+  uid: string
+  displayName: string
+}
+
 export interface HallItem {
   id: string
   eventId: string
@@ -58,6 +84,8 @@ export interface HallItem {
   protagonistNote: string
   eventTitle: string
   eventDate: string
+  reactionCounts?: ReactionCounts
+  commentCount?: number
 }
 
 export interface HallSummary {
@@ -82,6 +110,48 @@ export interface MomentDetail extends HallSummary {
   eventDescription: string
   eventLat: number | null
   eventLng: number | null
+  comments?: MomentComment[]
+  reactionCounts?: ReactionCounts
+  myRating?: number | null
+  myReactions?: ReactionKind[]
+  viewer?: Viewer | null
+  ratingCount?: number
+  ratingAverage?: number | null
+}
+
+export interface MyMomentSubmission {
+  id: string
+  eventId: string
+  title: string
+  body: string
+  tag: string
+  anonymous: number
+  status: 'pending' | 'approved' | 'rejected'
+  reviewNote: string | null
+  createdAt: string
+  eventTitle?: string
+}
+
+export interface MyNewsSubmission {
+  id: string
+  category: string
+  title: string
+  body: string
+  status: 'pending' | 'approved' | 'rejected'
+  reviewNote: string | null
+  createdAt: string
+}
+
+export interface MySubmissions {
+  moment: MyMomentSubmission[]
+  news: MyNewsSubmission[]
+}
+
+export interface MyStats {
+  ratings: number
+  comments: number
+  moments: number
+  news: number
 }
 
 export interface AdminEventItem {

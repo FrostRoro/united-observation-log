@@ -22,6 +22,10 @@ export type IconName =
   | 'clock'
   | 'pin'
   | 'minus'
+  | 'star'
+  | 'share'
+  | 'send'
+  | 'signal'
 
 const icons: Record<IconName, ReactNode> = {
   calendar: (
@@ -128,6 +132,20 @@ const icons: Record<IconName, ReactNode> = {
     </>
   ),
   minus: <path d="M5 12h14" />,
+  star: <path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 5.9L12 17.1 6.7 20l1.1-5.9L3.4 9.8l6-.8L12 3.5Z" />,
+  share: (
+    <>
+      <path d="M12 15V3.5M8 7.5l4-4 4 4" />
+      <path d="M5 12.5v5.7A2.3 2.3 0 0 0 7.3 20h9.4a2.3 2.3 0 0 0 2.3-2.3v-5.7" />
+    </>
+  ),
+  send: <path d="M21 3.5L10.2 14.3M21 3.5l-6.7 17-4.1-6.2-6.2-4.1L21 3.5Z" />,
+  signal: (
+    <>
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M7.5 8a6.4 6.4 0 0 0 0 8M16.5 8a6.4 6.4 0 0 1 0 8M4.8 5.3a10.3 10.3 0 0 0 0 13.4M19.2 5.3a10.3 10.3 0 0 1 0 13.4" />
+    </>
+  ),
 }
 
 export function Icon({

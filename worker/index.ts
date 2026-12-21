@@ -23,6 +23,7 @@ import {
 } from './email'
 import type { Env } from './env'
 import { json, readJson } from './http'
+import { handleSocialApi } from './social'
 import { uidFromIndex } from './uid'
 import { verificationPage } from './verify-page'
 
@@ -433,6 +434,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           title: string
           body: string
           tag: string
+          anonymous: number
           status: string
         }>()
       if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
@@ -447,9 +449,9 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           ).bind(
             crypto.randomUUID(),
             submission.event_id,
-            submission.user_id,
+            submission.anonymous ? null : submission.user_id,
             submission.title,
-            submission.body,
+            submission.body || submission.title,
             submission.tag,
             now,
             now,
@@ -604,6 +606,21 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     return json({ ok: true, total: items.length, items })
   }
 
+  const newsMatch = url.pathname.match(/^\/api\/v1\/news\/([^/]+)$/)
+  if (newsMatch) {
+    const id = decodeURIComponent(newsMatch[1])
+    const item = await env.DB.prepare(
+      `SELECT id, section, category, title, excerpt, body, source, official, pinned,
+              status, published_at, created_at, updated_at
+         FROM news_posts
+        WHERE id = ? AND status = 'published'`,
+    )
+      .bind(id)
+      .first()
+    if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    return json({ ok: true, item })
+  }
+
   if (url.pathname === '/api/v1/news') {
     const section = url.searchParams.get('section') === 'community' ? 'community' : 'activity'
     const result = await env.DB.prepare(
@@ -635,21 +652,89 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .bind(id)
       .first()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
-    return json({ ok: true, item })
+    const viewer = await getSessionUser(request, env)
+    const [commentsResult, ratingAggregate, reactionCountsResult, myReactionResult] = await Promise.all([
+      env.DB.prepare(
+        `SELECT c.id, c.body, c.created_at AS createdAt,
+                COALESCE(u.display_name, '观测者') AS userName,
+                COALESCE(u.id, c.user_id) AS userUid
+           FROM comments c
+           LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.entry_id = ? AND c.status = 'published'
+          ORDER BY c.created_at DESC, c.id DESC`,
+      )
+        .bind(id)
+        .all(),
+      env.DB.prepare(
+        'SELECT COUNT(*) AS count, AVG(stars) AS average FROM ratings WHERE entry_id = ?',
+      )
+        .bind(id)
+        .first<{ count: number; average: number | null }>(),
+      env.DB.prepare(
+        'SELECT kind, COUNT(*) AS count FROM reactions WHERE entry_id = ? GROUP BY kind',
+      )
+        .bind(id)
+        .all<{ kind: string; count: number }>(),
+      viewer
+        ? env.DB.prepare('SELECT kind FROM reactions WHERE entry_id = ? AND user_id = ?')
+            .bind(id, viewer.id)
+            .all<{ kind: string }>()
+        : Promise.resolve({ results: [] as Array<{ kind: string }> }),
+    ])
+    const myRating = viewer
+      ? await env.DB.prepare('SELECT stars FROM ratings WHERE entry_id = ? AND user_id = ?')
+          .bind(id, viewer.id)
+          .first<{ stars: number }>()
+      : null
+    const reactionCounts = { laugh: 0, iconic: 0, moved: 0 }
+    for (const row of reactionCountsResult.results ?? []) {
+      if (row.kind === 'laugh' || row.kind === 'iconic' || row.kind === 'moved') {
+        reactionCounts[row.kind] = row.count
+      }
+    }
+    return json({
+      ok: true,
+      item,
+      comments: commentsResult.results ?? [],
+      reactionCounts,
+      myRating: myRating?.stars ?? null,
+      myReactions: (myReactionResult.results ?? []).map((row) => row.kind),
+      viewer: viewer
+        ? { id: viewer.id, uid: `#${viewer.id}`, displayName: viewer.display_name }
+        : null,
+      ratingCount: ratingAggregate?.count ?? 0,
+      ratingAverage: ratingAggregate?.average ?? null,
+    })
   }
 
   if (url.pathname === '/api/v1/hall') {
     const result = await env.DB.prepare(
       `SELECT m.id, m.event_id AS eventId, m.title, m.tag, m.score,
               m.protagonist, m.protagonist_note AS protagonistNote,
-              e.title AS eventTitle, e.event_date AS eventDate
+              e.title AS eventTitle, e.event_date AS eventDate,
+              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'laugh') AS laughCount,
+              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'iconic') AS iconicCount,
+              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'moved') AS movedCount,
+              (SELECT COUNT(*) FROM comments c WHERE c.entry_id = m.id AND c.status = 'published') AS commentCount
          FROM moment_entries m
          JOIN events e ON e.id = m.event_id
         WHERE m.status = 'published'
         ORDER BY m.score DESC, m.created_at DESC
         LIMIT 100`,
     ).all()
-    const items = result.results ?? []
+    const items = (result.results ?? []).map((row) => {
+      const item = row as Record<string, unknown>
+      const { laughCount, iconicCount, movedCount, commentCount, ...rest } = item
+      return {
+        ...rest,
+        reactionCounts: {
+          laugh: Number(laughCount ?? 0),
+          iconic: Number(iconicCount ?? 0),
+          moved: Number(movedCount ?? 0),
+        },
+        commentCount: Number(commentCount ?? 0),
+      }
+    })
     return json({ ok: true, total: items.length, items })
   }
 
@@ -662,6 +747,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   const adminResponse = await handleAdmin(request, env, url)
   if (adminResponse) return adminResponse
+
+  const socialResponse = await handleSocialApi(request, env, url)
+  if (socialResponse) return socialResponse
 
   const readResponse = await handleReadApi(request, env, url)
   if (readResponse) return readResponse
