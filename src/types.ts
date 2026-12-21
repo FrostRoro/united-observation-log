@@ -105,6 +105,13 @@ export interface HallItem {
   myEmojis?: string[]
 }
 
+export interface MomentProtagonist {
+  userId: string | null
+  uid: string | null
+  displayName: string
+  name: string
+}
+
 export interface HallSummary {
   id: string
   title: string
@@ -118,7 +125,7 @@ export interface MomentDetail extends HallSummary {
   detail: string
   protagonist: string
   protagonistNote: string
-  protagonistUser?: { uid: string; displayName: string } | null
+  protagonists?: MomentProtagonist[]
   createdAt: string
   eventId: string
   eventMode: 'online' | 'offline'
@@ -239,6 +246,7 @@ export interface MomentSubmissionItem {
   status: string
   protagonist_user_id?: string | null
   protagonist_name?: string
+  protagonists?: string
   created_at: string
   eventTitle: string
   userName: string

@@ -928,6 +928,29 @@ function NewsSection() {
   )
 }
 
+function protagonistNames(item: MomentSubmissionItem): string {
+  try {
+    const parsed = JSON.parse(item.protagonists || '[]')
+    if (Array.isArray(parsed)) {
+      const names = parsed
+        .map((entry) => {
+          const record = (entry ?? {}) as { userId?: unknown; name?: unknown }
+          if (typeof record.name === 'string' && record.name) return record.name
+          if (typeof record.userId === 'string' && record.userId) return `#${record.userId}`
+          return ''
+        })
+        .filter(Boolean)
+      if (names.length > 0) return names.join('、')
+    }
+  } catch {
+    // fall through to the legacy single-protagonist fields
+  }
+  if (item.protagonist_user_id) {
+    return `${item.protagonist_name || '观测者'}（#${item.protagonist_user_id}）`
+  }
+  return item.protagonist_name || '未设置'
+}
+
 function ReviewSection() {
   const [moment, setMoment] = useState<MomentSubmissionItem[]>([])
   const [news, setNews] = useState<NewsSubmissionItem[]>([])
@@ -1060,10 +1083,7 @@ function ReviewSection() {
                 <div>
                   <h3>{item.title}</h3>
                   <p>
-                    {item.userName} · {item.eventTitle} · 神人{' '}
-                    {item.protagonist_user_id
-                      ? `${item.protagonist_name || '观测者'}（#${item.protagonist_user_id}）`
-                      : item.protagonist_name || '未设置'}
+                    {item.userName} · {item.eventTitle} · 神人 {protagonistNames(item)}
                   </p>
                   <p className="admin-review-body">{item.body}</p>
                 </div>

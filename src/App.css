@@ -2898,6 +2898,38 @@
   margin-bottom: 24px;
 }
 
+.moment-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.moment-section-head h2 {
+  margin-bottom: 0;
+}
+
+.protagonist-claim {
+  flex-shrink: 0;
+  width: auto;
+  padding: 6px 10px;
+  font-size: 10px;
+  border-radius: 999px;
+}
+
+.moment-protagonist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moment-protagonist-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .moment-protagonist {
   display: flex;
   align-items: center;
@@ -4330,9 +4362,40 @@
   background: var(--button-grad);
 }
 
+.protagonist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .protagonist-search-row {
   display: flex;
   gap: 6px;
+  margin-top: 8px;
+}
+
+.protagonist-custom-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.protagonist-custom-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.protagonist-custom-row .secondary-button {
+  flex-shrink: 0;
+  width: auto;
+  padding: 8px 11px;
+  font-size: 11px;
+  border-radius: 10px;
+}
+
+.protagonist-search-row .secondary-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .protagonist-search-row input {

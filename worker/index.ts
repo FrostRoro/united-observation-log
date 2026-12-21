@@ -55,6 +55,32 @@ function cleanText(value: unknown, maxLength = 5000): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
 }
 
+interface ProtagonistItem {
+  userId: string | null
+  uid: string | null
+  displayName: string
+  name: string
+}
+
+async function loadProtagonists(env: Env, entryId: string): Promise<ProtagonistItem[]> {
+  const result = await env.DB.prepare(
+    `SELECT mp.user_id AS userId, mp.name,
+            u.id AS uid, u.display_name AS displayName
+       FROM moment_protagonists mp
+       LEFT JOIN users u ON u.id = mp.user_id
+      WHERE mp.entry_id = ?
+      ORDER BY mp.id ASC`,
+  )
+    .bind(entryId)
+    .all<{ userId: string | null; name: string; uid: string | null; displayName: string | null }>()
+  return (result.results ?? []).map((row) => ({
+    userId: row.userId,
+    uid: row.userId ? `#${row.userId}` : null,
+    displayName: row.displayName || row.name || '观测者',
+    name: row.name || row.displayName || '观测者',
+  }))
+}
+
 function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
@@ -626,7 +652,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
   if (path === '/api/v1/admin/submissions' && request.method === 'GET') {
     const momentResult = await env.DB.prepare(
       `SELECT ms.id, ms.user_id, ms.event_id, ms.title, ms.body, ms.tag, ms.anonymous, ms.status,
-              ms.protagonist_user_id, ms.protagonist_name,
+              ms.protagonist_user_id, ms.protagonist_name, ms.protagonists,
               ms.created_at, e.title AS eventTitle, u.display_name AS userName
          FROM moment_submissions ms
          JOIN events e ON e.id = ms.event_id
@@ -684,33 +710,82 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           status: string
           protagonist_user_id: string | null
           protagonist_name: string
+          protagonists: string
         }>()
       if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
       if (submission.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
 
       if (action === 'approve') {
-        await env.DB.batch([
+        let submittedProtagonists: Array<{ userId: string | null; name: string }> = []
+        try {
+          const parsed = JSON.parse(submission.protagonists || '[]')
+          if (Array.isArray(parsed)) {
+            submittedProtagonists = parsed
+              .map((item) => {
+                const record = (item ?? {}) as { userId?: unknown; name?: unknown }
+                return {
+                  userId: typeof record.userId === 'string' && record.userId ? record.userId : null,
+                  name: typeof record.name === 'string' ? record.name.trim() : '',
+                }
+              })
+              .filter((item) => item.userId || item.name)
+          }
+        } catch {
+          submittedProtagonists = []
+        }
+        if (
+          submittedProtagonists.length === 0 &&
+          (submission.protagonist_user_id || submission.protagonist_name)
+        ) {
+          submittedProtagonists = [
+            {
+              userId: submission.protagonist_user_id,
+              name: submission.protagonist_name,
+            },
+          ]
+        }
+        const entryId = crypto.randomUUID()
+        const statements = [
           env.DB.prepare(
             `INSERT INTO moment_entries
                (id, event_id, author_id, title, detail, protagonist, protagonist_note, protagonist_user_id, tag, score, status, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 0, 'published', ?, ?)`,
           ).bind(
-            crypto.randomUUID(),
+            entryId,
             submission.event_id,
             submission.anonymous ? null : submission.user_id,
             submission.title,
             submission.body || submission.title,
-            submission.protagonist_name,
-            submission.protagonist_user_id,
+            submittedProtagonists[0]?.name ?? '',
+            submittedProtagonists[0]?.userId ?? null,
             submission.tag,
             now,
             now,
           ),
+        ]
+        for (const protagonist of submittedProtagonists) {
+          if (!protagonist.name && protagonist.userId) {
+            const target = await env.DB.prepare(
+              'SELECT display_name FROM users WHERE id = ?',
+            )
+              .bind(protagonist.userId)
+              .first<{ display_name: string }>()
+            protagonist.name = target?.display_name ?? ''
+          }
+          statements.push(
+            env.DB.prepare(
+              `INSERT OR IGNORE INTO moment_protagonists (entry_id, user_id, name, created_at)
+               VALUES (?, ?, ?, ?)`,
+            ).bind(entryId, protagonist.userId, protagonist.name, now),
+          )
+        }
+        statements.push(
           env.DB.prepare(
             `UPDATE moment_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
               WHERE id = ? AND status = 'pending'`,
           ).bind(now, reviewerId, note, id),
-        ])
+        )
+        await env.DB.batch(statements)
       } else {
         await env.DB.prepare(
           `UPDATE moment_submissions SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, review_note = ?
@@ -1080,6 +1155,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .bind(id)
       .first<Record<string, unknown>>()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    const protagonists = await loadProtagonists(env, id)
     const viewer = await getSessionUser(request, env)
     const [commentsResult, ratingAggregate, emojiCountsResult, myEmojiResult] = await Promise.all([
       env.DB.prepare(
@@ -1126,12 +1202,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       ok: true,
       item: {
         ...item,
-        protagonistUser: item.protagonistUserId
-          ? {
-              uid: `#${String(item.protagonistUid ?? item.protagonistUserId)}`,
-              displayName: String(item.protagonistDisplayName ?? item.protagonist ?? '观测者'),
-            }
-          : null,
+        protagonists,
         score: computeDeityScore({
           ratingAverage,
           ratingCount,

@@ -3,7 +3,7 @@ import { EmojiBar, type EmojiBarUpdate } from '../components/EmojiBar'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { ApiError, apiRequest } from '../lib/api'
-import type { MomentComment, MomentDetail } from '../types'
+import type { MomentComment, MomentDetail, MomentProtagonist } from '../types'
 
 type MomentState =
   | { status: 'loading' }
@@ -156,6 +156,36 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
     }
   }
 
+  const claimProtagonist = async () => {
+    if (state.status !== 'ready') return
+    if (!state.item.viewer) {
+      window.location.hash = '#profile'
+      return
+    }
+    setBusy(true)
+    setActionError('')
+    try {
+      const payload = await apiRequest<{
+        ok: boolean
+        protagonists: MomentProtagonist[]
+      }>(`/api/v1/hall/${encodeURIComponent(momentId)}/protagonists/claim`, {
+        method: 'POST',
+      })
+      updateItem((item) => ({
+        ...item,
+        protagonists: payload.protagonists ?? item.protagonists ?? [],
+      }))
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError && error.status === 401
+          ? '请先登录后再认领。'
+          : '认领没有成功，请稍后再试。',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="page moment-detail-page">
       <button type="button" className="detail-back" onClick={goBack}>
@@ -182,26 +212,47 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             </div>
           </article>
 
-          {(state.item.protagonistUser || state.item.protagonist) && (
-            <section className="moment-section">
+          <section className="moment-section">
+            <div className="moment-section-head">
               <h2>神人</h2>
-              <div className="moment-protagonist">
-                <div className="profile-avatar profile-avatar--small" aria-hidden="true">
-                  <Icon name="user" size={18} />
-                </div>
-                <div>
-                  <strong>
-                    {state.item.protagonistUser
-                      ? state.item.protagonistUser.displayName.endsWith(state.item.protagonistUser.uid)
-                        ? state.item.protagonistUser.displayName
-                        : `${state.item.protagonistUser.displayName}${state.item.protagonistUser.uid}`
-                      : state.item.protagonist}
-                  </strong>
-                  {state.item.protagonistNote && <p>{state.item.protagonistNote}</p>}
-                </div>
+              {(() => {
+                const viewer = state.item.viewer
+                const alreadyClaimed =
+                  Boolean(viewer?.id) &&
+                  (state.item.protagonists ?? []).some((item) => item.userId === viewer?.id)
+                return (
+                  <button
+                    type="button"
+                    className="secondary-button protagonist-claim"
+                    onClick={() => void claimProtagonist()}
+                    disabled={busy || alreadyClaimed}
+                  >
+                    {!viewer ? '登录后认领' : alreadyClaimed ? '已认领' : '认领事件'}
+                  </button>
+                )
+              })()}
+            </div>
+            {(state.item.protagonists ?? []).length > 0 ? (
+              <div className="moment-protagonist-list">
+                {(state.item.protagonists ?? []).map((item) => (
+                  <div className="moment-protagonist" key={`${item.userId ?? 'name'}-${item.displayName}`}>
+                    <div className="profile-avatar profile-avatar--small" aria-hidden="true">
+                      <Icon name="user" size={18} />
+                    </div>
+                    <div>
+                      <strong>
+                        {item.uid && !item.displayName.endsWith(item.uid)
+                          ? `${item.displayName}${item.uid}`
+                          : item.displayName}
+                      </strong>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </section>
-          )}
+            ) : (
+              <p className="moment-protagonist-empty">还没有登记神人。</p>
+            )}
+          </section>
 
           <section className="moment-section">
             <h2>事件详情</h2>

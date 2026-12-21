@@ -197,6 +197,45 @@ export async function handleSocialApi(
     )
   }
 
+  const protagonistClaimMatch = path.match(/^\/api\/v1\/hall\/([^/]+)\/protagonists\/claim$/)
+  if (protagonistClaimMatch) {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const entryId = decodeURIComponent(protagonistClaimMatch[1])
+    const entry = await env.DB.prepare(
+      "SELECT id FROM moment_entries WHERE id = ? AND status = 'published'",
+    )
+      .bind(entryId)
+      .first<{ id: string }>()
+    if (!entry) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO moment_protagonists (entry_id, user_id, name, created_at)
+       VALUES (?, ?, ?, ?)`,
+    )
+      .bind(entryId, user.id, user.display_name, new Date().toISOString())
+      .run()
+    const result = await env.DB.prepare(
+      `SELECT mp.user_id AS userId, mp.name,
+              u.id AS uid, u.display_name AS displayName
+         FROM moment_protagonists mp
+         LEFT JOIN users u ON u.id = mp.user_id
+        WHERE mp.entry_id = ?
+        ORDER BY mp.id ASC`,
+    )
+      .bind(entryId)
+      .all<{ userId: string | null; name: string; uid: string | null; displayName: string | null }>()
+    return json({
+      ok: true,
+      protagonists: (result.results ?? []).map((row) => ({
+        userId: row.userId,
+        uid: row.userId ? `#${row.userId}` : null,
+        displayName: row.displayName || row.name || '观测者',
+        name: row.name || row.displayName || '观测者',
+      })),
+    })
+  }
+
   if (path === '/api/v1/submissions/moment') {
     if (request.method !== 'POST') return methodNotAllowed()
     const user = await getSessionUser(request, env)
@@ -209,6 +248,7 @@ export async function handleSocialApi(
       anonymous?: unknown
       protagonistUserId?: unknown
       protagonistName?: unknown
+      protagonists?: unknown
     }>(request)
     const eventId = clean(payload?.eventId, 80)
     const title = clean(payload?.title, 120)
@@ -227,28 +267,58 @@ export async function handleSocialApi(
     }
     if (!eventId) return invalidInput()
 
-    let protagonistUserId: string | null = null
-    let protagonistName = ''
-    if (
-      payload?.protagonistUserId !== undefined &&
-      payload?.protagonistUserId !== null &&
-      payload?.protagonistUserId !== ''
-    ) {
-      if (typeof payload.protagonistUserId !== 'string') return invalidInput()
-      const targetId = payload.protagonistUserId.replace(/^#/, '').trim().toUpperCase()
+    const protagonists: Array<{ userId: string | null; name: string }> = []
+    const addUserProtagonist = async (rawId: unknown) => {
+      if (typeof rawId !== 'string') return false
+      const targetId = rawId.replace(/^#/, '').trim().toUpperCase()
       const target = await env.DB.prepare(
         "SELECT id, display_name FROM users WHERE id = ? AND status = 'active'",
       )
         .bind(targetId)
         .first<{ id: string; display_name: string }>()
-      if (!target) return invalidInput()
-      protagonistUserId = target.id
-      protagonistName = target.display_name
-    } else if (typeof payload?.protagonistName === 'string') {
-      protagonistName = payload.protagonistName.trim()
-      if (protagonistName.length > 20) return invalidInput()
+      if (!target) return false
+      if (!protagonists.some((item) => item.userId === target.id)) {
+        protagonists.push({ userId: target.id, name: target.display_name })
+      }
+      return true
+    }
+    const addNameProtagonist = (rawName: unknown) => {
+      if (typeof rawName !== 'string') return false
+      const name = rawName.trim()
+      if (name.length === 0) return true
+      if (name.length > 20) return false
+      if (!protagonists.some((item) => !item.userId && item.name === name)) {
+        protagonists.push({ userId: null, name })
+      }
+      return true
     }
 
+    if (Array.isArray(payload?.protagonists)) {
+      if (payload.protagonists.length > 10) return invalidInput()
+      for (const item of payload.protagonists) {
+        if (!item || typeof item !== 'object') return invalidInput()
+        const record = item as { userId?: unknown; name?: unknown }
+        if (record.userId !== undefined && record.userId !== null && record.userId !== '') {
+          if (!(await addUserProtagonist(record.userId))) return invalidInput()
+        } else if (!addNameProtagonist(record.name)) {
+          return invalidInput()
+        }
+      }
+    } else if (payload?.protagonists !== undefined && payload?.protagonists !== null) {
+      return invalidInput()
+    } else {
+      if (
+        payload?.protagonistUserId !== undefined &&
+        payload?.protagonistUserId !== null &&
+        payload?.protagonistUserId !== ''
+      ) {
+        if (!(await addUserProtagonist(payload.protagonistUserId))) return invalidInput()
+      } else if (typeof payload?.protagonistName === 'string') {
+        if (!addNameProtagonist(payload.protagonistName)) return invalidInput()
+      }
+    }
+
+    const firstProtagonist = protagonists[0]
     const event = await env.DB.prepare('SELECT id FROM events WHERE id = ? AND published = 1')
       .bind(eventId)
       .first<{ id: string }>()
@@ -257,8 +327,9 @@ export async function handleSocialApi(
     const id = crypto.randomUUID()
     await env.DB.prepare(
       `INSERT INTO moment_submissions
-         (id, user_id, event_id, title, body, tag, anonymous, protagonist_user_id, protagonist_name, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+         (id, user_id, event_id, title, body, tag, anonymous,
+          protagonist_user_id, protagonist_name, protagonists, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
     )
       .bind(
         id,
@@ -268,8 +339,9 @@ export async function handleSocialApi(
         body,
         tag,
         payload?.anonymous === true ? 1 : 0,
-        protagonistUserId,
-        protagonistName,
+        firstProtagonist?.userId ?? null,
+        firstProtagonist?.name ?? '',
+        JSON.stringify(protagonists),
         new Date().toISOString(),
       )
       .run()
