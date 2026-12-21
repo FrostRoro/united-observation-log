@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import { Icon } from '../components/Icon'
 import { useCollection } from '../lib/useCollection'
+import type { Theme } from '../lib/useTheme'
 import type { EventItem } from '../types'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -89,7 +90,7 @@ function eventVenue(event: EventItem): string {
   return [event.city, event.venue].filter(Boolean).join(' · ') || '线下'
 }
 
-export function MapPage() {
+export function MapPage({ theme }: { theme: Theme }) {
   const { status, items } = useCollection<EventItem>('/api/v1/events')
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -256,7 +257,10 @@ export function MapPage() {
   }
 
   return (
-    <section className="page map-page map-page--immersive" aria-label="观测地图">
+    <section
+      className={`page map-page map-page--immersive map-page--${theme}`}
+      aria-label="观测地图"
+    >
       <div className="map-canvas map-canvas--live">
         <div ref={containerRef} className="map-leaflet" />
 

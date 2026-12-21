@@ -92,7 +92,7 @@ function App() {
           <>
             {route.tab === 'activities' && <ActivitiesPage />}
             {route.tab === 'hall' && <HallPage />}
-            {route.tab === 'map' && <MapPage />}
+            {route.tab === 'map' && <MapPage theme={theme} />}
             {route.tab === 'news' && <NewsPage />}
             {route.tab === 'profile' && <ProfilePage />}
           </>

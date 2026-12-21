@@ -477,29 +477,51 @@
 }
 
 .map-leaflet .tdt-base {
-  filter: saturate(0.45) contrast(0.5) brightness(1.38);
   opacity: 0.94;
 }
 
+.map-leaflet .tdt-base img {
+  filter: saturate(0.45) contrast(0.5) brightness(1.38);
+}
+
 .map-leaflet .tdt-label {
-  filter: saturate(0.42) contrast(0.65);
   opacity: 0.68;
 }
 
+.map-leaflet .tdt-label img {
+  filter: saturate(0.42) contrast(0.65);
+}
+
 .map-leaflet .osm-base {
-  filter: saturate(0.4) contrast(0.52) brightness(1.25);
   opacity: 0.9;
 }
 
+.map-leaflet .osm-base img {
+  filter: saturate(0.4) contrast(0.52) brightness(1.25);
+}
+
 :root[data-theme='dark'] .map-leaflet .tdt-base,
-:root[data-theme='dark'] .map-leaflet .osm-base {
-  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.5) brightness(0.85);
+:root[data-theme='dark'] .map-leaflet .osm-base,
+.map-page--dark .map-leaflet .tdt-base,
+.map-page--dark .map-leaflet .osm-base {
   opacity: 0.58;
 }
 
-:root[data-theme='dark'] .map-leaflet .tdt-label {
-  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.65) brightness(0.95);
+:root[data-theme='dark'] .map-leaflet .tdt-base img,
+:root[data-theme='dark'] .map-leaflet .osm-base img,
+.map-page--dark .map-leaflet .tdt-base img,
+.map-page--dark .map-leaflet .osm-base img {
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.5) brightness(0.85);
+}
+
+:root[data-theme='dark'] .map-leaflet .tdt-label,
+.map-page--dark .map-leaflet .tdt-label {
   opacity: 0.38;
+}
+
+:root[data-theme='dark'] .map-leaflet .tdt-label img,
+.map-page--dark .map-leaflet .tdt-label img {
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) contrast(0.65) brightness(0.95);
 }
 
 .map-overlay {
