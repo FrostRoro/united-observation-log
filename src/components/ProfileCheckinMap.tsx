@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as L from 'leaflet'
 import type { CheckinItem } from '../types'
 
@@ -45,16 +45,17 @@ function markerIcon(index: number) {
 
 export function ProfileCheckinMap({ items }: { items: CheckinItem[] }) {
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const mappable = items.filter(
-    (item) =>
-      typeof item.lat === 'number' &&
-      typeof item.lng === 'number' &&
-      Number.isFinite(item.lat) &&
-      Number.isFinite(item.lng),
+  const mappable = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          typeof item.lat === 'number' &&
+          typeof item.lng === 'number' &&
+          Number.isFinite(item.lat) &&
+          Number.isFinite(item.lng),
+      ),
+    [items],
   )
-  const markerKey = mappable
-    .map((item) => `${item.eventId}:${item.lat}:${item.lng}`)
-    .join('|')
 
   useEffect(() => {
     const container = containerRef.current
@@ -152,7 +153,7 @@ export function ProfileCheckinMap({ items }: { items: CheckinItem[] }) {
       observer.disconnect()
       map.remove()
     }
-  }, [markerKey])
+  }, [mappable])
 
   return (
     <div className="profile-checkin-map" role="region" aria-label="我的活动打卡地图">
