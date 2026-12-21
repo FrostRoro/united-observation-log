@@ -31,6 +31,8 @@ import { verificationPage } from './verify-page'
 
 export type { Env }
 
+const APP_VERSION = 'V0.1-1222'
+
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
 
@@ -1223,7 +1225,7 @@ export default {
       return json({
         ok: database === 'ok',
         service: 'united-observation-log',
-        version: '0.1.0',
+        version: APP_VERSION,
         runtime: 'cloudflare-workers',
         database,
       })

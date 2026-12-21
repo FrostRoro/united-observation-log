@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
+import { APP_VERSION } from '../lib/version'
 import type { MyStats, MySubmissions, User } from '../types'
 
 type AuthMode = 'login' | 'register'
@@ -568,6 +569,7 @@ export function ProfilePage() {
       <footer className="app-footer">
         <span>开发与运营：神椿市联合观测站</span>
         <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 无关</span>
+        <span>版本 {APP_VERSION}</span>
       </footer>
     </section>
 

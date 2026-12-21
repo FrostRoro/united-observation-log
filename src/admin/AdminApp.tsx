@@ -4,6 +4,7 @@ import './admin.css'
 import { Icon } from '../components/Icon'
 import { PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
+import { APP_VERSION } from '../lib/version'
 import { useCollection } from '../lib/useCollection'
 import { useTheme } from '../lib/useTheme'
 import type {
@@ -85,7 +86,7 @@ function AdminLogin({
             <Icon name="orbit" size={22} />
           </span>
           <div>
-            <span className="admin-kicker">UNITED OBSERVATION LOG</span>
+            <span className="admin-kicker">UNITED OBSERVATION LOG · {APP_VERSION}</span>
             <strong>管理后台</strong>
           </div>
         </div>
@@ -1182,7 +1183,7 @@ function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
             <Icon name="orbit" size={22} />
           </span>
           <div>
-            <span className="admin-kicker">UNITED OBSERVATION LOG</span>
+            <span className="admin-kicker">UNITED OBSERVATION LOG · {APP_VERSION}</span>
             <strong>管理后台</strong>
           </div>
         </div>
