@@ -2,11 +2,33 @@ import { useState, type ReactNode } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
+import { EventSubmitSheet } from '../components/SubmissionSheet'
+import { onlineEvents } from '../data/onlineEvents'
 import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
 type FilterKey = 'all' | 'official' | 'fan' | 'online' | 'offline'
 type ActivityView = 'calendar' | 'timeline'
+type ActivityEvent = EventItem & { href?: string }
+
+const onlineEventItems: ActivityEvent[] = onlineEvents.map((event) => ({
+  id: event.id,
+  title: event.title,
+  description: '',
+  category: 'official',
+  mode: 'online',
+  city: null,
+  venue: event.venue,
+  lat: null,
+  lng: null,
+  event_date: event.date,
+  start_time: event.startTime,
+  end_time: event.endTime,
+  timezone: 'CST',
+  host: '神椿市联合观测站',
+  attendees: 0,
+  href: '#online',
+}))
 
 const filters: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: '全部' },
@@ -42,7 +64,7 @@ function EventCard({
   variant,
   today,
 }: {
-  event: EventItem
+  event: ActivityEvent
   variant: ActivityView
   today: string
 }) {
@@ -57,7 +79,10 @@ function EventCard({
       : ''
 
   return (
-    <a className={`event-card event-card--${variant}`} href={`#event/${encodeURIComponent(event.id)}`}>
+    <a
+      className={`event-card event-card--${variant}`}
+      href={event.href ?? `#event/${encodeURIComponent(event.id)}`}
+    >
       <span className="event-side">
         <span className="event-side-big">
           {variant === 'timeline' ? pad2(day) : event.start_time || '--:--'}
@@ -98,13 +123,16 @@ export function ActivitiesPage() {
 
   const [filter, setFilter] = useState<FilterKey>('all')
   const [view, setView] = useState<ActivityView>('calendar')
+  const [submitOpen, setSubmitOpen] = useState(false)
+  const [notice, setNotice] = useState('')
   const [calendar, setCalendar] = useState(() => ({
     year: todayDate.getFullYear(),
     month: todayDate.getMonth(),
     selectedDate: today,
   }))
 
-  const filtered = items.filter((event) => matchesFilter(event, filter))
+  const allEvents: ActivityEvent[] = [...items, ...onlineEventItems]
+  const filtered = allEvents.filter((event) => matchesFilter(event, filter))
   const monthKey = `${calendar.year}-${pad2(calendar.month + 1)}`
   const monthEvents = filtered
     .filter((event) => event.event_date.slice(0, 7) === monthKey)
@@ -166,16 +194,6 @@ export function ActivitiesPage() {
     setCalendar({ year, month, selectedDate })
   }
 
-  const goToday = () => {
-    const current = new Date()
-    setCalendar({
-      year: current.getFullYear(),
-      month: current.getMonth(),
-      selectedDate: `${current.getFullYear()}-${pad2(current.getMonth() + 1)}-${pad2(current.getDate())}`,
-    })
-    setView('calendar')
-  }
-
   const timelineEvents = filtered
     .slice()
     .sort((a, b) => b.event_date.localeCompare(a.event_date) || (b.start_time || '').localeCompare(a.start_time || ''))
@@ -198,14 +216,47 @@ export function ActivitiesPage() {
     <section className="page activities-page">
       <div className="activities-head">
         <PageHeader eyebrow="OBSERVATION CALENDAR" title="活动" />
-        <button type="button" className="icon-button" onClick={goToday} aria-label="今天" title="今天">
-          <Icon name="calendar" size={17} />
-        </button>
+        <div className="activities-head-actions">
+          <div
+            className="segmented activity-segment activity-segment--compact"
+            role="tablist"
+            aria-label="活动展示方式"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'calendar'}
+              className={view === 'calendar' ? 'is-active' : ''}
+              onClick={() => setView('calendar')}
+            >
+              <Icon name="calendar" size={13} />
+              日历
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'timeline'}
+              className={view === 'timeline' ? 'is-active' : ''}
+              onClick={() => setView('timeline')}
+            >
+              <Icon name="list" size={13} />
+              时间轴
+            </button>
+          </div>
+          <button
+            type="button"
+            className="primary-button activities-publish"
+            onClick={() => setSubmitOpen(true)}
+          >
+            发布活动
+          </button>
+        </div>
       </div>
+      {notice && <p className="form-success">{notice}</p>}
 
       <div className="filter-chips" role="tablist" aria-label="活动筛选">
         {filters.map((item) => {
-          const count = items.filter((event) => matchesFilter(event, item.key)).length
+          const count = allEvents.filter((event) => matchesFilter(event, item.key)).length
           return (
             <button
               key={item.key}
@@ -223,36 +274,13 @@ export function ActivitiesPage() {
         })}
       </div>
 
-      <div className="segmented activity-segment" role="tablist" aria-label="活动展示方式">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'calendar'}
-          className={view === 'calendar' ? 'is-active' : ''}
-          onClick={() => setView('calendar')}
-        >
-          <Icon name="calendar" size={15} />
-          日历
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'timeline'}
-          className={view === 'timeline' ? 'is-active' : ''}
-          onClick={() => setView('timeline')}
-        >
-          <Icon name="list" size={15} />
-          时间轴
-        </button>
-      </div>
-
       {status === 'loading' && <p className="loading-line">正在读取…</p>}
 
       {status === 'error' && <EmptyState icon="calendar" title="暂时无法读取" />}
 
-      {status === 'ready' && items.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
+      {status === 'ready' && allEvents.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
 
-      {status === 'ready' && items.length > 0 && view === 'calendar' && (
+      {status === 'ready' && allEvents.length > 0 && view === 'calendar' && (
         <div className="calendar-layout">
           <section className="calendar-card" aria-label="活动日历">
             <div className="cal-head">
@@ -263,9 +291,6 @@ export function ActivitiesPage() {
                 <span>{monthEvents.length} 场</span>
               </div>
               <div className="cal-head-right">
-                <button type="button" className="cal-today" onClick={goToday}>
-                  今天
-                </button>
                 <button type="button" className="cal-arrow" onClick={() => changeMonth(-1)} aria-label="上个月">
                   <Icon name="back" size={16} />
                 </button>
@@ -305,7 +330,7 @@ export function ActivitiesPage() {
         </div>
       )}
 
-      {status === 'ready' && items.length > 0 && view === 'timeline' && (
+      {status === 'ready' && allEvents.length > 0 && view === 'timeline' && (
         <div className="timeline-view">
           <div className="timeline-summary">
             <span>共 {timelineEvents.length} 场观测事件</span>
@@ -332,6 +357,16 @@ export function ActivitiesPage() {
             </div>
           )}
         </div>
+      )}
+
+      {submitOpen && (
+        <EventSubmitSheet
+          onClose={() => setSubmitOpen(false)}
+          onSubmitted={(message) => {
+            setSubmitOpen(false)
+            setNotice(message)
+          }}
+        />
       )}
     </section>
   )

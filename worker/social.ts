@@ -23,6 +23,21 @@ function clean(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
 }
 
+function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
+function isValidTime(value: string): boolean {
+  return value === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+}
+
+function isValidGroupLink(value: string): boolean {
+  return (
+    value.length <= 500 &&
+    (value.startsWith('https://') || value.startsWith('http://') || value.startsWith('mqqapi://'))
+  )
+}
+
 async function publishedEntry(env: Env, id: string): Promise<boolean> {
   const row = await env.DB.prepare(
     "SELECT id FROM moment_entries WHERE id = ? AND status = 'published'",
@@ -216,6 +231,98 @@ export async function handleSocialApi(
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
   }
 
+  if (path === '/api/v1/submissions/event') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const payload = await readJson<{
+      title?: unknown
+      description?: unknown
+      category?: unknown
+      mode?: unknown
+      city?: unknown
+      venue?: unknown
+      lat?: unknown
+      lng?: unknown
+      eventDate?: unknown
+      startTime?: unknown
+      endTime?: unknown
+      host?: unknown
+      groupName?: unknown
+      groupNumber?: unknown
+      groupLink?: unknown
+    }>(request)
+    const title = clean(payload?.title, 120)
+    const description = clean(payload?.description, 2000)
+    const category = payload?.category === 'fan' ? 'fan' : payload?.category === 'official' ? 'official' : null
+    const mode = payload?.mode === 'online' ? 'online' : payload?.mode === 'offline' ? 'offline' : null
+    const eventDate = clean(payload?.eventDate, 10)
+    const startTime = clean(payload?.startTime, 5)
+    const endTime = clean(payload?.endTime, 5)
+    const city = clean(payload?.city, 60) || null
+    const venue = clean(payload?.venue, 120) || null
+    const host = clean(payload?.host, 120)
+    const groupName = clean(payload?.groupName, 40)
+    const groupNumber = clean(payload?.groupNumber, 12)
+    const groupLink = clean(payload?.groupLink, 500)
+    const hasLat = typeof payload?.lat === 'number' && Number.isFinite(payload.lat)
+    const hasLng = typeof payload?.lng === 'number' && Number.isFinite(payload.lng)
+    if (
+      title.length < 4 ||
+      description.length < 4 ||
+      !category ||
+      !mode ||
+      !isIsoDate(eventDate) ||
+      !isValidTime(startTime) ||
+      !isValidTime(endTime) ||
+      (hasLat && (payload.lat as number) < -90) ||
+      (hasLat && (payload.lat as number) > 90) ||
+      (hasLng && (payload.lng as number) < -180) ||
+      (hasLng && (payload.lng as number) > 180) ||
+      hasLat !== hasLng
+    ) {
+      return invalidInput()
+    }
+    if (category !== 'fan' && (groupName || groupNumber || groupLink)) {
+      return invalidInput()
+    }
+    if (groupName || groupNumber || groupLink) {
+      if (!groupName || !/^\d{5,12}$/.test(groupNumber)) return invalidInput()
+      if (groupLink && !isValidGroupLink(groupLink)) return invalidInput()
+    }
+
+    const id = crypto.randomUUID()
+    await env.DB.prepare(
+      `INSERT INTO event_submissions
+         (id, user_id, title, description, category, mode, city, venue, lat, lng,
+          event_date, start_time, end_time, host, group_name, group_number, group_link,
+          status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+    )
+      .bind(
+        id,
+        user.id,
+        title,
+        description,
+        category,
+        mode,
+        city,
+        venue,
+        hasLat ? payload?.lat : null,
+        hasLng ? payload?.lng : null,
+        eventDate,
+        startTime,
+        endTime,
+        host,
+        groupName || null,
+        groupNumber || null,
+        groupLink || null,
+        new Date().toISOString(),
+      )
+      .run()
+    return json({ ok: true, id, status: 'pending' }, { status: 201 })
+  }
+
   if (path === '/api/v1/submissions/news') {
     if (request.method !== 'POST') return methodNotAllowed()
     const user = await getSessionUser(request, env)
@@ -246,7 +353,7 @@ export async function handleSocialApi(
     if (request.method !== 'GET') return methodNotAllowed()
     const user = await getSessionUser(request, env)
     if (!user) return unauthorized()
-    const [momentResult, newsResult] = await Promise.all([
+    const [momentResult, newsResult, eventResult] = await Promise.all([
       env.DB.prepare(
         `SELECT ms.id, ms.event_id AS eventId, ms.title, ms.body, ms.tag, ms.anonymous,
                 ms.status, ms.review_note AS reviewNote, ms.created_at AS createdAt,
@@ -266,11 +373,21 @@ export async function handleSocialApi(
       )
         .bind(user.id)
         .all(),
+      env.DB.prepare(
+        `SELECT id, category, mode, title, event_date AS eventDate, city, venue,
+                status, review_note AS reviewNote, created_at AS createdAt
+           FROM event_submissions
+          WHERE user_id = ?
+          ORDER BY created_at DESC`,
+      )
+        .bind(user.id)
+        .all(),
     ])
     return json({
       ok: true,
       moment: momentResult.results ?? [],
       news: newsResult.results ?? [],
+      event: eventResult.results ?? [],
     })
   }
 
@@ -278,11 +395,12 @@ export async function handleSocialApi(
     if (request.method !== 'GET') return methodNotAllowed()
     const user = await getSessionUser(request, env)
     if (!user) return unauthorized()
-    const [ratings, comments, moments, news] = await Promise.all([
+    const [ratings, comments, moments, news, events] = await Promise.all([
       env.DB.prepare('SELECT COUNT(*) AS count FROM ratings WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM comments WHERE user_id = ? AND status = 'published'").bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM moment_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM news_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS count FROM event_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
     ])
     return json({
       ok: true,
@@ -291,6 +409,7 @@ export async function handleSocialApi(
         comments: comments?.count ?? 0,
         moments: moments?.count ?? 0,
         news: news?.count ?? 0,
+        events: events?.count ?? 0,
       },
     })
   }

@@ -34,6 +34,9 @@ export interface EventItem {
   timezone: string
   host: string
   attendees: number
+  group_name?: string | null
+  group_number?: string | null
+  group_link?: string | null
 }
 
 export interface EventLocation {
@@ -159,9 +162,23 @@ export interface MyNewsSubmission {
   createdAt: string
 }
 
+export interface MyEventSubmission {
+  id: string
+  category: 'official' | 'fan'
+  mode: 'online' | 'offline'
+  title: string
+  eventDate: string
+  city: string | null
+  venue: string | null
+  status: string
+  reviewNote?: string | null
+  createdAt: string
+}
+
 export interface MySubmissions {
   moment: MyMomentSubmission[]
   news: MyNewsSubmission[]
+  event: MyEventSubmission[]
 }
 
 export interface MyStats {
@@ -169,6 +186,7 @@ export interface MyStats {
   comments: number
   moments: number
   news: number
+  events: number
 }
 
 export interface AdminEventItem {
@@ -185,6 +203,9 @@ export interface AdminEventItem {
   host: string
   published: number
   created_at: string
+  group_name?: string | null
+  group_number?: string | null
+  group_link?: string | null
 }
 
 export interface AdminNewsItem {
@@ -227,11 +248,35 @@ export interface NewsSubmissionItem {
   userName: string
 }
 
+export interface EventSubmissionItem {
+  id: string
+  user_id: string
+  title: string
+  description: string
+  category: 'official' | 'fan'
+  mode: 'online' | 'offline'
+  city: string | null
+  venue: string | null
+  lat: number | null
+  lng: number | null
+  event_date: string
+  start_time: string
+  end_time: string
+  host: string
+  group_name: string | null
+  group_number: string | null
+  group_link: string | null
+  status: string
+  created_at: string
+  userName: string
+}
+
 export interface AdminOverviewCounts {
   events: number
   news: number
   pendingMoments: number
   pendingNews: number
+  pendingEvents: number
   users: number
 }
 

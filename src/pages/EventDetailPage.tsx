@@ -186,6 +186,32 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             )}
           </dl>
 
+          {state.item.category === 'fan' &&
+            state.item.group_name &&
+            state.item.group_number && (
+              <section className="event-group-card" aria-label="活动群">
+                <span className="event-group-icon" aria-hidden="true">
+                  <Icon name="user" size={20} />
+                </span>
+                <div className="event-group-main">
+                  <p className="page-eyebrow">EVENT GROUP</p>
+                  <h2>{state.item.group_name}</h2>
+                  <p className="event-group-number">群号：{state.item.group_number}</p>
+                </div>
+                {state.item.group_link && (
+                  <a
+                    className="event-group-link"
+                    href={state.item.group_link}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    加入 QQ 群
+                    <Icon name="chevron" size={16} />
+                  </a>
+                )}
+              </section>
+            )}
+
           {state.locations.length > 0 && (
             <section className="event-section event-location-section">
               <div className="section-heading">

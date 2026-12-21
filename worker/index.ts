@@ -55,6 +55,13 @@ function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
 
+function isValidGroupLink(value: string): boolean {
+  return (
+    value.length <= 500 &&
+    (value.startsWith('https://') || value.startsWith('http://') || value.startsWith('mqqapi://'))
+  )
+}
+
 async function handleAuth(request: Request, env: Env, url: URL): Promise<Response | null> {
   const path = url.pathname
 
@@ -295,15 +302,27 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
          (SELECT COUNT(*) FROM news_posts) AS news,
          (SELECT COUNT(*) FROM moment_submissions WHERE status = 'pending') AS pendingMoments,
          (SELECT COUNT(*) FROM news_submissions WHERE status = 'pending') AS pendingNews,
+         (SELECT COUNT(*) FROM event_submissions WHERE status = 'pending') AS pendingEvents,
          (SELECT COUNT(*) FROM users) AS users`,
     ).first<{
       events: number
       news: number
       pendingMoments: number
       pendingNews: number
+      pendingEvents: number
       users: number
     }>()
-    return json({ ok: true, counts: counts ?? { events: 0, news: 0, pendingMoments: 0, pendingNews: 0, users: 0 } })
+    return json({
+      ok: true,
+      counts: counts ?? {
+        events: 0,
+        news: 0,
+        pendingMoments: 0,
+        pendingNews: 0,
+        pendingEvents: 0,
+        users: 0,
+      },
+    })
   }
 
   if (path === '/api/v1/admin/events') {
@@ -471,6 +490,60 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
     return methodNotAllowed()
   }
 
+  const eventGroupMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)\/group$/)
+  if (eventGroupMatch) {
+    const eventId = decodeURIComponent(eventGroupMatch[1])
+    const event = await env.DB.prepare(
+      'SELECT id, category, group_name, group_number, group_link FROM events WHERE id = ?',
+    )
+      .bind(eventId)
+      .first<{
+        id: string
+        category: string
+        group_name: string | null
+        group_number: string | null
+        group_link: string | null
+      }>()
+    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
+
+    if (request.method === 'GET') {
+      return json({
+        ok: true,
+        groupName: event.group_name ?? '',
+        groupNumber: event.group_number ?? '',
+        groupLink: event.group_link ?? '',
+      })
+    }
+
+    if (request.method === 'PUT') {
+      if (event.category !== 'fan') {
+        return json({ ok: false, error: 'invalid_input' }, { status: 400 })
+      }
+      const body = await readJson<{
+        groupName?: unknown
+        groupNumber?: unknown
+        groupLink?: unknown
+      }>(request)
+      if (!body) return invalidInput()
+      const groupName = cleanText(body.groupName, 40)
+      const groupNumber = cleanText(body.groupNumber, 12)
+      const groupLink = cleanText(body.groupLink, 500)
+      if (groupName || groupNumber || groupLink) {
+        if (!groupName || !/^\d{5,12}$/.test(groupNumber)) return invalidInput()
+        if (groupLink && !isValidGroupLink(groupLink)) return invalidInput()
+      }
+      await env.DB.prepare(
+        `UPDATE events
+            SET group_name = ?, group_number = ?, group_link = ?, updated_at = ?
+          WHERE id = ?`,
+      )
+        .bind(groupName || null, groupNumber || null, groupLink || null, new Date().toISOString(), eventId)
+        .run()
+      return json({ ok: true, groupName, groupNumber, groupLink })
+    }
+    return methodNotAllowed()
+  }
+
   if (path === '/api/v1/admin/news') {
     if (request.method === 'GET') {
       const result = await env.DB.prepare(
@@ -532,14 +605,22 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         WHERE ns.status = 'pending'
         ORDER BY ns.created_at ASC`,
     ).all()
+    const eventResult = await env.DB.prepare(
+      `SELECT es.*, u.display_name AS userName
+         FROM event_submissions es
+         JOIN users u ON u.id = es.user_id
+        WHERE es.status = 'pending'
+        ORDER BY es.created_at ASC`,
+    ).all()
     return json({
       ok: true,
       moment: momentResult.results ?? [],
       news: newsResult.results ?? [],
+      event: eventResult.results ?? [],
     })
   }
 
-  const reviewMatch = path.match(/^\/api\/v1\/admin\/submissions\/(moment|news)\/([^/]+)\/review$/)
+  const reviewMatch = path.match(/^\/api\/v1\/admin\/submissions\/(moment|news|event)\/([^/]+)\/review$/)
   if (reviewMatch && request.method === 'POST') {
     const kind = reviewMatch[1]
     const id = decodeURIComponent(reviewMatch[2])
@@ -592,6 +673,103 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       } else {
         await env.DB.prepare(
           `UPDATE moment_submissions SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, review_note = ?
+            WHERE id = ? AND status = 'pending'`,
+        )
+          .bind(now, reviewerId, note, id)
+          .run()
+      }
+      return json({ ok: true })
+    }
+
+    if (kind === 'event') {
+      const submission = await env.DB.prepare('SELECT * FROM event_submissions WHERE id = ?')
+        .bind(id)
+        .first<{
+          id: string
+          user_id: string
+          title: string
+          description: string
+          category: string
+          mode: string
+          city: string | null
+          venue: string | null
+          lat: number | null
+          lng: number | null
+          event_date: string
+          start_time: string
+          end_time: string
+          host: string
+          group_name: string | null
+          group_number: string | null
+          group_link: string | null
+          status: string
+        }>()
+      if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
+      if (submission.status !== 'pending') {
+        return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
+      }
+
+      if (action === 'approve') {
+        const eventId = crypto.randomUUID()
+        const statements = [
+          env.DB.prepare(
+            `INSERT INTO events
+               (id, title, description, category, mode, city, venue, lat, lng,
+                event_date, start_time, end_time, timezone, host, attendees,
+                published, created_at, updated_at, group_name, group_number, group_link)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?)`,
+          ).bind(
+            eventId,
+            submission.title,
+            submission.description,
+            submission.category,
+            submission.mode,
+            submission.city,
+            submission.venue,
+            submission.lat,
+            submission.lng,
+            submission.event_date,
+            submission.start_time,
+            submission.end_time,
+            submission.host,
+            now,
+            now,
+            submission.group_name,
+            submission.group_number,
+            submission.group_link,
+          ),
+        ]
+        if (
+          typeof submission.lat === 'number' &&
+          typeof submission.lng === 'number' &&
+          Number.isFinite(submission.lat) &&
+          Number.isFinite(submission.lng)
+        ) {
+          statements.push(
+            env.DB.prepare(
+              `INSERT INTO event_locations
+                 (id, event_id, name, lat, lng, sort_order, is_primary, created_at)
+               VALUES (?, ?, ?, ?, ?, 0, 1, ?)`,
+            ).bind(
+              `loc-${eventId}`,
+              eventId,
+              submission.venue || submission.city || '活动地点',
+              submission.lat,
+              submission.lng,
+              now,
+            ),
+          )
+        }
+        statements.push(
+          env.DB.prepare(
+            `UPDATE event_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
+              WHERE id = ? AND status = 'pending'`,
+          ).bind(now, reviewerId, note, id),
+        )
+        await env.DB.batch(statements)
+      } else {
+        await env.DB.prepare(
+          `UPDATE event_submissions SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, review_note = ?
             WHERE id = ? AND status = 'pending'`,
         )
           .bind(now, reviewerId, note, id)

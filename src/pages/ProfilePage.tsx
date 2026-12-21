@@ -97,7 +97,11 @@ export function ProfilePage() {
       .then(([statsPayload, submissionsPayload]) => {
         if (cancelled) return
         setStats(statsPayload.stats)
-        setSubmissions({ moment: submissionsPayload.moment ?? [], news: submissionsPayload.news ?? [] })
+        setSubmissions({
+          moment: submissionsPayload.moment ?? [],
+          news: submissionsPayload.news ?? [],
+          event: submissionsPayload.event ?? [],
+        })
       })
       .catch(() => {
         if (!cancelled) {
@@ -435,7 +439,7 @@ export function ProfilePage() {
 
       <div className="profile-stats">
         <div>
-          <b>{stats ? stats.moments + stats.news : '—'}</b>
+          <b>{stats ? stats.moments + stats.news + stats.events : '—'}</b>
           <span>我的投稿</span>
         </div>
         <div>
@@ -453,7 +457,7 @@ export function ProfilePage() {
           <h2>我的投稿</h2>
           <span>等待审核的记录</span>
         </div>
-        {!submissions || submissions.moment.length + submissions.news.length === 0 ? (
+        {!submissions || submissions.moment.length + submissions.news.length + submissions.event.length === 0 ? (
           <p className="profile-empty">还没有投稿</p>
         ) : (
           <div className="my-submissions">
@@ -496,6 +500,27 @@ export function ProfilePage() {
                   </span>
                   <strong>{item.title}</strong>
                   <small>社区动态</small>
+                  {item.reviewNote && <p>审核说明：{item.reviewNote}</p>}
+                </div>
+              </article>
+            ))}
+            {submissions.event.map((item) => (
+              <article className="my-submission" key={`event-${item.id}`}>
+                <div>
+                  <span className="event-tags">
+                    <span className="tag tag--fan">{item.category === 'official' ? '官方' : '同人'}</span>
+                    <span className={`tag tag--${item.status}`}>
+                      {item.status === 'approved'
+                        ? '已通过'
+                        : item.status === 'rejected'
+                          ? '未通过'
+                          : '待审核'}
+                    </span>
+                  </span>
+                  <strong>{item.title}</strong>
+                  <small>
+                    {item.eventDate} · {item.mode === 'online' ? '线上' : [item.city, item.venue].filter(Boolean).join(' · ') || '线下'}
+                  </small>
                   {item.reviewNote && <p>审核说明：{item.reviewNote}</p>}
                 </div>
               </article>

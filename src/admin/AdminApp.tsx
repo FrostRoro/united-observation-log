@@ -10,6 +10,7 @@ import type {
   AdminNewsItem,
   AdminOverviewCounts,
   AdminUserItem,
+  EventSubmissionItem,
   MomentSubmissionItem,
   NewsSubmissionItem,
   User,
@@ -157,6 +158,7 @@ function AdminOverview() {
     { key: 'news', label: '资讯', value: counts.news },
     { key: 'pendingMoments', label: '待审神人榜', value: counts.pendingMoments },
     { key: 'pendingNews', label: '待审社区动态', value: counts.pendingNews },
+    { key: 'pendingEvents', label: '待审活动', value: counts.pendingEvents },
     { key: 'users', label: '用户', value: counts.users },
   ]
 
@@ -366,6 +368,9 @@ function EventsSection() {
       </div>
 
       {status === 'ready' && items.length > 0 && <EventLocationsManager events={items} />}
+      {status === 'ready' && items.length > 0 && (
+        <EventGroupManager events={items.filter((item) => item.category === 'fan')} />
+      )}
     </div>
   )
 }
@@ -613,6 +618,138 @@ function EventLocationsManager({ events }: { events: AdminEventItem[] }) {
   )
 }
 
+function EventGroupManager({ events }: { events: AdminEventItem[] }) {
+  const [eventId, setEventId] = useState('')
+  const currentEventId = eventId || events[0]?.id || ''
+  const [groupName, setGroupName] = useState('')
+  const [groupNumber, setGroupNumber] = useState('')
+  const [groupLink, setGroupLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!currentEventId) return
+    let cancelled = false
+    apiRequest<{
+      ok: boolean
+      groupName: string
+      groupNumber: string
+      groupLink: string
+    }>(`/api/v1/admin/events/${encodeURIComponent(currentEventId)}/group`)
+      .then((payload) => {
+        if (cancelled) return
+        setGroupName(payload.groupName ?? '')
+        setGroupNumber(payload.groupNumber ?? '')
+        setGroupLink(payload.groupLink ?? '')
+        setError('')
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorText(errorCode(err)))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [currentEventId])
+
+  if (events.length === 0) return null
+
+  const save = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload = await apiRequest<{
+        ok: boolean
+        groupName: string
+        groupNumber: string
+        groupLink: string
+      }>(`/api/v1/admin/events/${encodeURIComponent(currentEventId)}/group`, {
+        method: 'PUT',
+        body: JSON.stringify({ groupName, groupNumber, groupLink }),
+      })
+      setGroupName(payload.groupName)
+      setGroupNumber(payload.groupNumber)
+      setGroupLink(payload.groupLink)
+      setNotice('活动群已保存。')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="admin-form location-manager" onSubmit={save}>
+      <div className="admin-form-head">
+        <div>
+          <h2>同人活动群</h2>
+          <p className="location-manager-hint">
+            仅同人活动显示群卡片；分享链接支持 https:// 或 mqqapi://，用于导向 QQ 群。
+          </p>
+        </div>
+        <button className="admin-small-button" type="submit" disabled={busy}>
+          <Icon name="check" size={15} />
+          {busy ? '保存中…' : '保存活动群'}
+        </button>
+      </div>
+
+      <label className="field">
+        <span>选择同人活动</span>
+        <select
+          value={currentEventId}
+          onChange={(event) => {
+            setEventId(event.target.value)
+            setError('')
+            setNotice('')
+          }}
+        >
+          {events.map((item) => (
+            <option value={item.id} key={item.id}>
+              {item.event_date} · {item.title}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="admin-grid">
+        <label className="field">
+          <span>群名称</span>
+          <input
+            value={groupName}
+            onChange={(event) => setGroupName(event.target.value)}
+            maxLength={40}
+            placeholder="例如：上海观测会活动群"
+          />
+        </label>
+        <label className="field">
+          <span>群号</span>
+          <input
+            value={groupNumber}
+            onChange={(event) => setGroupNumber(event.target.value)}
+            inputMode="numeric"
+            maxLength={12}
+            placeholder="5–12 位数字"
+          />
+        </label>
+        <label className="field admin-field-wide">
+          <span>QQ 群分享链接</span>
+          <input
+            value={groupLink}
+            onChange={(event) => setGroupLink(event.target.value)}
+            maxLength={500}
+            placeholder="https://qm.qq.com/q/..."
+          />
+        </label>
+      </div>
+
+      {notice && <p className="form-success">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </form>
+  )
+}
+
 interface NewsFormState {
   section: 'activity' | 'community'
   category: string
@@ -763,6 +900,7 @@ function NewsSection() {
 function ReviewSection() {
   const [moment, setMoment] = useState<MomentSubmissionItem[]>([])
   const [news, setNews] = useState<NewsSubmissionItem[]>([])
+  const [event, setEvent] = useState<EventSubmissionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -773,9 +911,11 @@ function ReviewSection() {
         ok: boolean
         moment: MomentSubmissionItem[]
         news: NewsSubmissionItem[]
+        event: EventSubmissionItem[]
       }>('/api/v1/admin/submissions')
       setMoment(payload.moment)
       setNews(payload.news)
+      setEvent(payload.event)
       setError('')
     } catch (err) {
       setError(errorText(errorCode(err)))
@@ -790,11 +930,13 @@ function ReviewSection() {
       ok: boolean
       moment: MomentSubmissionItem[]
       news: NewsSubmissionItem[]
+      event: EventSubmissionItem[]
     }>('/api/v1/admin/submissions')
       .then((payload) => {
         if (cancelled) return
         setMoment(payload.moment)
         setNews(payload.news)
+        setEvent(payload.event)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(errorText(errorCode(err)))
@@ -807,7 +949,7 @@ function ReviewSection() {
     }
   }, [])
 
-  const review = async (kind: 'moment' | 'news', id: string, action: 'approve' | 'reject') => {
+  const review = async (kind: 'moment' | 'news' | 'event', id: string, action: 'approve' | 'reject') => {
     setBusy(`${kind}:${id}`)
     setError('')
     try {
@@ -828,6 +970,54 @@ function ReviewSection() {
   return (
     <div className="admin-section">
       {error && <p className="form-error">{error}</p>}
+      <div className="admin-list-block">
+        <h2>活动投稿</h2>
+        {event.length === 0 && <p className="admin-message">暂无待审活动</p>}
+        {event.length > 0 && (
+          <div className="admin-list">
+            {event.map((item) => (
+              <article className="admin-list-item admin-list-item--review" key={item.id}>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.userName} · {item.category === 'official' ? '官方' : '同人'} ·{' '}
+                    {item.mode === 'online' ? '线上' : '线下'} · {item.event_date}
+                  </p>
+                  <p>
+                    {[item.city, item.venue].filter(Boolean).join(' · ') || '线上'}
+                    {item.start_time && ` · ${item.start_time}${item.end_time ? `–${item.end_time}` : ''}`}
+                  </p>
+                  <p className="admin-review-body">{item.description}</p>
+                  {item.group_name && (
+                    <p>
+                      活动群：{item.group_name} · {item.group_number || '未填群号'}
+                    </p>
+                  )}
+                </div>
+                <div className="admin-review-actions">
+                  <button
+                    type="button"
+                    className="admin-small-button"
+                    onClick={() => review('event', item.id, 'approve')}
+                    disabled={Boolean(busy)}
+                  >
+                    通过
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--muted"
+                    onClick={() => review('event', item.id, 'reject')}
+                    disabled={Boolean(busy)}
+                  >
+                    驳回
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="admin-list-block">
         <h2>神人榜投稿</h2>
         {moment.length === 0 && <p className="admin-message">暂无待审投稿</p>}

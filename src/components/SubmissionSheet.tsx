@@ -334,3 +334,235 @@ export function NewsSubmitSheet({
     </SheetShell>
   )
 }
+
+export function EventSubmitSheet({
+  onClose,
+  onSubmitted,
+}: {
+  onClose: () => void
+  onSubmitted: (message: string) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState<'official' | 'fan'>('fan')
+  const [mode, setMode] = useState<'online' | 'offline'>('offline')
+  const [eventDate, setEventDate] = useState('')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
+  const [city, setCity] = useState('')
+  const [venue, setVenue] = useState('')
+  const [host, setHost] = useState('')
+  const [description, setDescription] = useState('')
+  const [lat, setLat] = useState('')
+  const [lng, setLng] = useState('')
+  const [groupName, setGroupName] = useState('')
+  const [groupNumber, setGroupNumber] = useState('')
+  const [groupLink, setGroupLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
+    const hasLat = lat.trim() !== ''
+    const hasLng = lng.trim() !== ''
+    if (hasLat !== hasLng) {
+      setError('经纬度需要同时填写，或都留空。')
+      return
+    }
+    if (category === 'fan' && (groupName.trim() || groupNumber.trim() || groupLink.trim())) {
+      if (!groupName.trim() || !/^\d{5,12}$/.test(groupNumber.trim())) {
+        setError('活动群需要填写群名称和 5–12 位群号。')
+        return
+      }
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest<{ ok: boolean; id: string; status: string }>('/api/v1/submissions/event', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          category,
+          mode,
+          eventDate,
+          startTime,
+          endTime,
+          city: city.trim(),
+          venue: venue.trim(),
+          host: host.trim(),
+          lat: hasLat ? Number(lat) : undefined,
+          lng: hasLng ? Number(lng) : undefined,
+          groupName: category === 'fan' ? groupName.trim() : '',
+          groupNumber: category === 'fan' ? groupNumber.trim() : '',
+          groupLink: category === 'fan' ? groupLink.trim() : '',
+        }),
+      })
+      onSubmitted('活动已提交，后台审核通过后会出现在活动日历。')
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) setError('请先登录后再投稿。')
+        else if (err.code === 'invalid_input') setError('请检查填写内容，尤其是活动群和经纬度。')
+        else setError('活动没有提交成功，请稍后再试。')
+      } else {
+        setError('活动没有提交成功，请稍后再试。')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SheetShell
+      eyebrow="SUBMIT EVENT"
+      title="发布活动"
+      intro="提交后会进入后台审核，审核通过后展示在活动日历和时间轴。"
+      onClose={onClose}
+      onSubmit={submit}
+      busy={busy}
+      error={error}
+      submitLabel="提交审核"
+    >
+      <label className="field">
+        <span>活动标题</span>
+        <input
+          type="text"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={120}
+          minLength={4}
+          required
+        />
+      </label>
+      <div className="form-grid-two">
+        <label className="field">
+          <span>类型</span>
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value as 'official' | 'fan')}
+          >
+            <option value="official">官方</option>
+            <option value="fan">同人</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>形式</span>
+          <select
+            value={mode}
+            onChange={(event) => setMode(event.target.value as 'online' | 'offline')}
+          >
+            <option value="offline">线下</option>
+            <option value="online">线上</option>
+          </select>
+        </label>
+      </div>
+      <div className="form-grid-three">
+        <label className="field">
+          <span>日期</span>
+          <input
+            type="date"
+            value={eventDate}
+            onChange={(event) => setEventDate(event.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>开始</span>
+          <input
+            type="time"
+            value={startTime}
+            onChange={(event) => setStartTime(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>结束</span>
+          <input
+            type="time"
+            value={endTime}
+            onChange={(event) => setEndTime(event.target.value)}
+          />
+        </label>
+      </div>
+      <div className="form-grid-two">
+        <label className="field">
+          <span>城市（线上可留空）</span>
+          <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={60} />
+        </label>
+        <label className="field">
+          <span>场地（线上可留空）</span>
+          <input value={venue} onChange={(event) => setVenue(event.target.value)} maxLength={120} />
+        </label>
+      </div>
+      <label className="field">
+        <span>主办方（可选）</span>
+        <input value={host} onChange={(event) => setHost(event.target.value)} maxLength={120} />
+      </label>
+      <label className="field">
+        <span>活动介绍</span>
+        <textarea
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          rows={4}
+          maxLength={2000}
+          minLength={4}
+          required
+        />
+        <small className="char-count">{description.length}/2000</small>
+      </label>
+      <div className="form-grid-two">
+        <label className="field">
+          <span>纬度（可选）</span>
+          <input
+            value={lat}
+            onChange={(event) => setLat(event.target.value)}
+            inputMode="decimal"
+            placeholder="31.1854"
+          />
+        </label>
+        <label className="field">
+          <span>经度（可选）</span>
+          <input
+            value={lng}
+            onChange={(event) => setLng(event.target.value)}
+            inputMode="decimal"
+            placeholder="121.4628"
+          />
+        </label>
+      </div>
+      {category === 'fan' && (
+        <>
+          <div className="form-grid-two">
+            <label className="field">
+              <span>活动群名称（可选）</span>
+              <input
+                value={groupName}
+                onChange={(event) => setGroupName(event.target.value)}
+                maxLength={40}
+                placeholder="例如：上海观测会群"
+              />
+            </label>
+            <label className="field">
+              <span>活动群号（可选）</span>
+              <input
+                value={groupNumber}
+                onChange={(event) => setGroupNumber(event.target.value)}
+                inputMode="numeric"
+                maxLength={12}
+                placeholder="5–12 位数字"
+              />
+            </label>
+          </div>
+          <label className="field">
+            <span>QQ 群分享链接（可选）</span>
+            <input
+              type="text"
+              value={groupLink}
+              onChange={(event) => setGroupLink(event.target.value)}
+              maxLength={500}
+              placeholder="https://qm.qq.com/q/..."
+            />
+          </label>
+        </>
+      )}
+    </SheetShell>
+  )
+}
