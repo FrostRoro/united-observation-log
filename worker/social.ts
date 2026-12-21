@@ -236,6 +236,25 @@ export async function handleSocialApi(
     })
   }
 
+  const checkinMatch = path.match(/^\/api\/v1\/events\/([^/]+)\/checkin$/)
+  if (checkinMatch) {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const eventId = decodeURIComponent(checkinMatch[1])
+    const event = await env.DB.prepare('SELECT id FROM events WHERE id = ? AND published = 1')
+      .bind(eventId)
+      .first<{ id: string }>()
+    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO event_checkins (event_id, user_id, created_at)
+       VALUES (?, ?, ?)`,
+    )
+      .bind(eventId, user.id, new Date().toISOString())
+      .run()
+    return json({ ok: true, checkedIn: true })
+  }
+
   if (path === '/api/v1/submissions/moment') {
     if (request.method !== 'POST') return methodNotAllowed()
     const user = await getSessionUser(request, env)
@@ -519,16 +538,49 @@ export async function handleSocialApi(
     })
   }
 
+  if (path === '/api/v1/me/checkins') {
+    if (request.method !== 'GET') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const result = await env.DB.prepare(
+      `SELECT c.event_id AS eventId, c.created_at AS checkedAt, e.title,
+              e.event_date AS eventDate, e.mode, e.city, e.venue,
+              COALESCE(
+                (SELECT l.name FROM event_locations l
+                  WHERE l.event_id = e.id AND l.is_primary = 1 LIMIT 1),
+                e.venue, e.city
+              ) AS locationName,
+              COALESCE(
+                (SELECT l.lat FROM event_locations l
+                  WHERE l.event_id = e.id AND l.is_primary = 1 LIMIT 1),
+                e.lat
+              ) AS lat,
+              COALESCE(
+                (SELECT l.lng FROM event_locations l
+                  WHERE l.event_id = e.id AND l.is_primary = 1 LIMIT 1),
+                e.lng
+              ) AS lng
+         FROM event_checkins c
+         JOIN events e ON e.id = c.event_id
+        WHERE c.user_id = ? AND e.published = 1
+        ORDER BY c.created_at DESC`,
+    )
+      .bind(user.id)
+      .all()
+    return json({ ok: true, items: result.results ?? [] })
+  }
+
   if (path === '/api/v1/me/stats') {
     if (request.method !== 'GET') return methodNotAllowed()
     const user = await getSessionUser(request, env)
     if (!user) return unauthorized()
-    const [ratings, comments, moments, news, events] = await Promise.all([
+    const [ratings, comments, moments, news, events, checkins] = await Promise.all([
       env.DB.prepare('SELECT COUNT(*) AS count FROM ratings WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM comments WHERE user_id = ? AND status = 'published'").bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM moment_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM news_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM event_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS count FROM event_checkins WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
     ])
     return json({
       ok: true,
@@ -538,6 +590,7 @@ export async function handleSocialApi(
         moments: moments?.count ?? 0,
         news: news?.count ?? 0,
         events: events?.count ?? 0,
+        checkins: checkins?.count ?? 0,
       },
     })
   }

@@ -1090,7 +1090,13 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt))
       .slice(0, 3)
       .map(({ createdAt: _createdAt, ...entry }) => entry)
-    return json({ ok: true, item, hall, locations })
+    const viewer = await getSessionUser(request, env)
+    const checkin = viewer
+      ? await env.DB.prepare('SELECT 1 AS present FROM event_checkins WHERE event_id = ? AND user_id = ?')
+          .bind(id, viewer.id)
+          .first<{ present: number }>()
+      : null
+    return json({ ok: true, item, hall, locations, checkedIn: Boolean(checkin?.present) })
   }
 
   if (url.pathname === '/api/v1/events') {

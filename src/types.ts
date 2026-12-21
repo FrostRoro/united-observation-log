@@ -38,6 +38,7 @@ export interface EventItem {
   group_number?: string | null
   group_link?: string | null
   character_tag?: string
+  checkedIn?: boolean
 }
 
 export interface EventLocation {
@@ -197,6 +198,20 @@ export interface MyStats {
   moments: number
   news: number
   events: number
+  checkins: number
+}
+
+export interface CheckinItem {
+  eventId: string
+  title: string
+  eventDate: string
+  mode: 'online' | 'offline'
+  city: string | null
+  venue: string | null
+  locationName: string | null
+  lat: number | null
+  lng: number | null
+  checkedAt: string
 }
 
 export interface AdminEventItem {

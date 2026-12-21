@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
+import { ProfileCheckinMap } from '../components/ProfileCheckinMap'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
 import { APP_VERSION } from '../lib/version'
-import type { MyStats, MySubmissions, User } from '../types'
+import type { CheckinItem, MyStats, MySubmissions, User } from '../types'
 
 type AuthMode = 'login' | 'register'
 
@@ -57,6 +58,7 @@ export function ProfilePage() {
   const [editOpen, setEditOpen] = useState(false)
   const [stats, setStats] = useState<MyStats | null>(null)
   const [submissions, setSubmissions] = useState<MySubmissions | null>(null)
+  const [checkins, setCheckins] = useState<CheckinItem[] | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -94,8 +96,9 @@ export function ProfilePage() {
     Promise.all([
       apiRequest<{ ok: boolean; stats: MyStats }>('/api/v1/me/stats'),
       apiRequest<{ ok: boolean } & MySubmissions>('/api/v1/me/submissions'),
+      apiRequest<{ ok: boolean; items: CheckinItem[] }>('/api/v1/me/checkins'),
     ])
-      .then(([statsPayload, submissionsPayload]) => {
+      .then(([statsPayload, submissionsPayload, checkinPayload]) => {
         if (cancelled) return
         setStats(statsPayload.stats)
         setSubmissions({
@@ -103,11 +106,13 @@ export function ProfilePage() {
           news: submissionsPayload.news ?? [],
           event: submissionsPayload.event ?? [],
         })
+        setCheckins(checkinPayload.items ?? [])
       })
       .catch(() => {
         if (!cancelled) {
           setStats(null)
           setSubmissions(null)
+          setCheckins(null)
         }
       })
     return () => {
@@ -451,7 +456,55 @@ export function ProfilePage() {
           <b>{stats ? stats.ratings : '—'}</b>
           <span>我的评分</span>
         </div>
+        <div>
+          <b>{stats ? stats.checkins : '—'}</b>
+          <span>我的打卡</span>
+        </div>
       </div>
+
+      <section className="profile-section">
+        <div className="section-heading">
+          <h2>我的打卡地图</h2>
+          <span>{checkins ? `${checkins.length} 场` : '—'}</span>
+        </div>
+        {!checkins ? (
+          <p className="profile-empty">正在读取打卡记录…</p>
+        ) : checkins.length === 0 ? (
+          <p className="profile-empty">
+            还没有打卡活动，去 <a href="#activities">活动页</a> 看看。
+          </p>
+        ) : (
+          <>
+            {checkins.some(
+              (item) =>
+                typeof item.lat === 'number' &&
+                typeof item.lng === 'number' &&
+                Number.isFinite(item.lat) &&
+                Number.isFinite(item.lng),
+            ) && <ProfileCheckinMap items={checkins} />}
+            <div className="checkin-list">
+              {checkins.map((item) => (
+                <a
+                  className="checkin-item"
+                  href={`#event/${encodeURIComponent(item.eventId)}`}
+                  key={item.eventId}
+                >
+                  <span className="checkin-date">{item.eventDate}</span>
+                  <span className="checkin-copy">
+                    <strong>{item.title}</strong>
+                    <small>
+                      {item.mode === 'online'
+                        ? '线上活动'
+                        : item.locationName || [item.city, item.venue].filter(Boolean).join(' · ')}
+                    </small>
+                  </span>
+                  <Icon name="chevron" size={16} />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="profile-section">
         <div className="section-heading">

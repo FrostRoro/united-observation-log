@@ -10,7 +10,13 @@ import type { EventItem, EventLocation, GeoPoint, HallSummary } from '../types'
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'ready'; item: EventItem; hall: HallSummary[]; locations: EventLocation[] }
+  | {
+      status: 'ready'
+      item: EventItem
+      hall: HallSummary[]
+      locations: EventLocation[]
+      checkedIn: boolean
+    }
   | { status: 'not_found' }
   | { status: 'error' }
 
@@ -24,12 +30,19 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
   const [userLocation, setUserLocation] = useState<GeoPoint | null>(null)
   const [geoFailed, setGeoFailed] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
+  const [checkinBusy, setCheckinBusy] = useState(false)
+  const [checkinMessage, setCheckinMessage] = useState('')
+  const [checkinError, setCheckinError] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; item: EventItem; hall: HallSummary[]; locations?: EventLocation[] }>(
-      `/api/v1/events/${encodeURIComponent(eventId)}`,
-    )
+    apiRequest<{
+      ok: boolean
+      item: EventItem
+      hall: HallSummary[]
+      locations?: EventLocation[]
+      checkedIn?: boolean
+    }>(`/api/v1/events/${encodeURIComponent(eventId)}`)
       .then((payload) => {
         if (!cancelled) {
           setState({
@@ -37,6 +50,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             item: payload.item,
             hall: payload.hall ?? [],
             locations: payload.locations ?? [],
+            checkedIn: Boolean(payload.checkedIn),
           })
         }
       })
@@ -115,6 +129,31 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
     }
   }
 
+  const checkIn = async () => {
+    if (state.status !== 'ready' || state.checkedIn) return
+    setCheckinBusy(true)
+    setCheckinMessage('')
+    setCheckinError(false)
+    try {
+      await apiRequest(`/api/v1/events/${encodeURIComponent(eventId)}/checkin`, {
+        method: 'POST',
+      })
+      setState((current) =>
+        current.status === 'ready' ? { ...current, checkedIn: true } : current,
+      )
+      setCheckinMessage('打卡成功，已计入我的观测足迹。')
+    } catch (error) {
+      setCheckinError(true)
+      setCheckinMessage(
+        error instanceof ApiError && error.status === 401
+          ? '请先登录后再打卡。'
+          : '打卡没有成功，请稍后再试。',
+      )
+    } finally {
+      setCheckinBusy(false)
+    }
+  }
+
   return (
     <section className="page event-detail-page">
       <button type="button" className="detail-back" onClick={goBack}>
@@ -156,6 +195,35 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
               </span>
             </div>
           </article>
+
+          <section className="event-checkin-card" aria-label="活动打卡">
+            <div>
+              <p className="page-eyebrow">CHECK-IN</p>
+              <h2>{state.checkedIn ? '已打卡' : '活动打卡'}</h2>
+              <p>
+                {state.checkedIn
+                  ? '已计入我的观测足迹，可在“我的”页面地图查看。'
+                  : '打卡后会计入我的观测足迹，并显示在“我的”页面地图中。'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`primary-button event-checkin-button${state.checkedIn ? ' is-done' : ''}`}
+              onClick={() => void checkIn()}
+              disabled={state.checkedIn || checkinBusy}
+            >
+              <Icon name={state.checkedIn ? 'check' : 'pin'} size={16} />
+              {state.checkedIn ? '已打卡' : checkinBusy ? '打卡中…' : '打卡活动'}
+            </button>
+          </section>
+          {checkinMessage && (
+            <p
+              className={`${checkinError ? 'form-error' : 'form-success'} event-checkin-message`}
+              role="status"
+            >
+              {checkinMessage}
+            </p>
+          )}
 
           <dl className="detail-meta">
             <div>

@@ -4493,3 +4493,222 @@
 .protagonist-field > input {
   margin-top: 8px;
 }
+
+.event-checkin-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.event-checkin-card h2 {
+  margin: 2px 0 4px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.event-checkin-card p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.event-checkin-button {
+  flex-shrink: 0;
+  width: auto;
+  padding: 10px 16px;
+  gap: 6px;
+  border-radius: 999px;
+}
+
+.event-checkin-button.is-done {
+  color: var(--cyan);
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  cursor: default;
+}
+
+.event-checkin-message {
+  margin: -8px 0 18px;
+}
+
+.profile-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.profile-checkin-map {
+  position: relative;
+  height: 280px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.profile-checkin-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.profile-checkin-map .leaflet-container {
+  background: transparent;
+}
+
+.profile-checkin-map .tdt-base img,
+.profile-checkin-map .osm-base img {
+  filter: saturate(0.82) brightness(1.06);
+}
+
+:root[data-theme='dark'] .profile-checkin-map .tdt-base img,
+:root[data-theme='dark'] .profile-checkin-map .osm-base img {
+  filter: invert(1) hue-rotate(180deg) saturate(0.5) contrast(0.92) brightness(0.92);
+}
+
+.profile-checkin-map .leaflet-popup-content-wrapper {
+  color: var(--text);
+  border-radius: 14px;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.profile-checkin-map .leaflet-popup-tip {
+  background: var(--surface-strong);
+}
+
+.profile-checkin-marker {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+}
+
+.profile-checkin-marker span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--brand-ink);
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a9ecff, #c6b8ff);
+  box-shadow:
+    0 0 0 4px rgba(166, 231, 255, 0.18),
+    0 4px 14px rgba(43, 81, 130, 0.28);
+}
+
+.profile-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 210px;
+  font-family: var(--sans);
+}
+
+.profile-map-popup strong {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.profile-map-popup span {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.profile-map-popup a {
+  margin-top: 3px;
+  color: var(--cyan);
+  font-size: 10px;
+  text-decoration: none;
+}
+
+.checkin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.checkin-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.checkin-item:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-strong);
+}
+
+.checkin-date {
+  flex-shrink: 0;
+  color: var(--cyan);
+  font-family: "Times New Roman", Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.checkin-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.checkin-copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkin-copy small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkin-item > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .event-checkin-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .event-checkin-button {
+    width: 100%;
+  }
+
+  .profile-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
