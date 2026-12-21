@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { CharacterFilter } from '../components/CharacterPicker'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
@@ -27,6 +28,7 @@ const onlineEventItems: ActivityEvent[] = onlineEvents.map((event) => ({
   timezone: 'CST',
   host: '神椿市联合观测站',
   attendees: 0,
+  character_tag: '综合',
   href: '#online',
 }))
 
@@ -100,6 +102,7 @@ function EventCard({
           <span className={`tag tag--${event.mode}`}>
             {event.mode === 'online' ? '线上' : '线下'}
           </span>
+          <span className="tag tag--character">{event.character_tag || '综合'}</span>
           {event.event_date === today && <span className="tag tag--today">今天</span>}
         </span>
         <span className="event-title">{event.title}</span>
@@ -122,6 +125,7 @@ export function ActivitiesPage() {
   const today = `${todayDate.getFullYear()}-${pad2(todayDate.getMonth() + 1)}-${pad2(todayDate.getDate())}`
 
   const [filter, setFilter] = useState<FilterKey>('all')
+  const [characterFilter, setCharacterFilter] = useState('all')
   const [view, setView] = useState<ActivityView>('calendar')
   const [submitOpen, setSubmitOpen] = useState(false)
   const [notice, setNotice] = useState('')
@@ -132,7 +136,11 @@ export function ActivitiesPage() {
   }))
 
   const allEvents: ActivityEvent[] = [...items, ...onlineEventItems]
-  const filtered = allEvents.filter((event) => matchesFilter(event, filter))
+  const characterMatched = allEvents.filter(
+    (event) =>
+      characterFilter === 'all' || (event.character_tag || '综合') === characterFilter,
+  )
+  const filtered = characterMatched.filter((event) => matchesFilter(event, filter))
   const monthKey = `${calendar.year}-${pad2(calendar.month + 1)}`
   const monthEvents = filtered
     .filter((event) => event.event_date.slice(0, 7) === monthKey)
@@ -256,7 +264,7 @@ export function ActivitiesPage() {
 
       <div className="filter-chips" role="tablist" aria-label="活动筛选">
         {filters.map((item) => {
-          const count = allEvents.filter((event) => matchesFilter(event, item.key)).length
+          const count = characterMatched.filter((event) => matchesFilter(event, item.key)).length
           return (
             <button
               key={item.key}
@@ -274,13 +282,21 @@ export function ActivitiesPage() {
         })}
       </div>
 
+      <div className="page-filter-row">
+        <CharacterFilter value={characterFilter} onChange={setCharacterFilter} />
+      </div>
+
       {status === 'loading' && <p className="loading-line">正在读取…</p>}
 
       {status === 'error' && <EmptyState icon="calendar" title="暂时无法读取" />}
 
       {status === 'ready' && allEvents.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
 
-      {status === 'ready' && allEvents.length > 0 && view === 'calendar' && (
+      {status === 'ready' && allEvents.length > 0 && filtered.length === 0 && (
+        <EmptyState icon="calendar" title="这个筛选下还没有活动" />
+      )}
+
+      {status === 'ready' && filtered.length > 0 && view === 'calendar' && (
         <div className="calendar-layout">
           <section className="calendar-card" aria-label="活动日历">
             <div className="cal-head">
@@ -330,7 +346,7 @@ export function ActivitiesPage() {
         </div>
       )}
 
-      {status === 'ready' && allEvents.length > 0 && view === 'timeline' && (
+      {status === 'ready' && filtered.length > 0 && view === 'timeline' && (
         <div className="timeline-view">
           <div className="timeline-summary">
             <span>共 {timelineEvents.length} 场观测事件</span>

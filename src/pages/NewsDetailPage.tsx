@@ -56,6 +56,7 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
           <h1>{state.item.title}</h1>
           <div className="news-article-meta">
             <span className="chip">{state.item.category}</span>
+            <span className="chip">{state.item.character_tag || '综合'}</span>
             <span>{state.item.source || '联合观测日志'}</span>
             <span>{state.item.published_at.slice(0, 10)}</span>
           </div>

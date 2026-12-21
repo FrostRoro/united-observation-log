@@ -170,7 +170,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
       {state.status === 'ready' && (
         <>
           <article className="moment-hero">
-            <p className="page-eyebrow">MOMENT FILE</p>
+            <p className="page-eyebrow">DEITY EVENT FILE</p>
             <div className="detail-chips">
               <span className="chip">{state.item.tag}</span>
               <span className="chip">{state.item.eventDate}</span>
@@ -182,15 +182,21 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             </div>
           </article>
 
-          {state.item.protagonist && (
+          {(state.item.protagonistUser || state.item.protagonist) && (
             <section className="moment-section">
-              <h2>事件主人公</h2>
+              <h2>神人</h2>
               <div className="moment-protagonist">
                 <div className="profile-avatar profile-avatar--small" aria-hidden="true">
                   <Icon name="user" size={18} />
                 </div>
                 <div>
-                  <strong>{state.item.protagonist}</strong>
+                  <strong>
+                    {state.item.protagonistUser
+                      ? state.item.protagonistUser.displayName.endsWith(state.item.protagonistUser.uid)
+                        ? state.item.protagonistUser.displayName
+                        : `${state.item.protagonistUser.displayName}${state.item.protagonistUser.uid}`
+                      : state.item.protagonist}
+                  </strong>
                   {state.item.protagonistNote && <p>{state.item.protagonistNote}</p>}
                 </div>
               </div>

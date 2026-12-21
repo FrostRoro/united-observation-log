@@ -138,6 +138,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             <div className="detail-chips">
               <span className="chip">{state.item.category === 'official' ? '官方' : '同人'}</span>
               <span className="chip">{state.item.mode === 'online' ? '线上' : '线下'}</span>
+              <span className="chip">{state.item.character_tag || '综合'}</span>
               {state.item.event_date === today && <span className="chip">今天</span>}
             </div>
             <div className="event-hero-meta">

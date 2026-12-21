@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
 import { PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
@@ -116,6 +117,57 @@ export function MomentSubmitSheet({
   const [anonymous, setAnonymous] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [viewer, setViewer] = useState<{ uid: string; displayName: string } | null>(null)
+  const [protagonistUser, setProtagonistUser] = useState<{
+    uid: string
+    displayName: string
+  } | null>(null)
+  const [protagonistName, setProtagonistName] = useState('')
+  const [userQuery, setUserQuery] = useState('')
+  const [userResults, setUserResults] = useState<Array<{ uid: string; displayName: string }>>([])
+  const [userSearched, setUserSearched] = useState(false)
+  const [userSearchBusy, setUserSearchBusy] = useState(false)
+  const [userSearchError, setUserSearchError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; user: { uid: string; displayName: string } }>('/api/v1/me')
+      .then((payload) => {
+        if (!cancelled) {
+          setViewer({ uid: payload.user.uid, displayName: payload.user.displayName })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setViewer(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const searchUsers = async () => {
+    const keyword = userQuery.trim()
+    if (!keyword) {
+      setUserSearchError('请输入昵称或 UID。')
+      return
+    }
+    setUserSearchBusy(true)
+    setUserSearchError('')
+    setUserSearched(false)
+    try {
+      const payload = await apiRequest<{
+        ok: boolean
+        users: Array<{ uid: string; displayName: string }>
+      }>(`/api/v1/users/search?q=${encodeURIComponent(keyword)}`)
+      setUserResults(payload.users ?? [])
+      setUserSearched(true)
+    } catch {
+      setUserResults([])
+      setUserSearchError('用户搜索暂时不可用，可以直接填写名称。')
+    } finally {
+      setUserSearchBusy(false)
+    }
+  }
 
   const addCustomTag = () => {
     const value = customTag.trim()
@@ -176,6 +228,8 @@ export function MomentSubmitSheet({
           body: detail.trim(),
           tag,
           anonymous,
+          protagonistUserId: protagonistUser?.uid.replace(/^#/, '') ?? undefined,
+          protagonistName: protagonistUser ? '' : protagonistName.trim(),
         }),
       })
       onSubmitted('投稿已提交，等待管理员审核。')
@@ -285,6 +339,100 @@ export function MomentSubmitSheet({
         {tagError && <p className="form-error">{tagError}</p>}
       </div>
 
+      <div className="field protagonist-field">
+        <span>神人（可选）</span>
+        {protagonistUser ? (
+          <div className="protagonist-selected">
+            <strong>
+              {protagonistUser.displayName.endsWith(protagonistUser.uid)
+                ? protagonistUser.displayName
+                : `${protagonistUser.displayName}${protagonistUser.uid}`}
+            </strong>
+            <button
+              type="button"
+              onClick={() => {
+                setProtagonistUser(null)
+                setUserQuery('')
+              }}
+            >
+              取消选择
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="protagonist-search-row">
+              {viewer && (
+                <button
+                  type="button"
+                  className="secondary-button protagonist-self"
+                  onClick={() => setProtagonistUser(viewer)}
+                >
+                  选择自己
+                </button>
+              )}
+              <input
+                type="text"
+                value={userQuery}
+                onChange={(event) => setUserQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void searchUsers()
+                  }
+                }}
+                maxLength={40}
+                placeholder="搜索昵称或 UID"
+                aria-label="搜索神人用户"
+              />
+              <button
+                type="button"
+                className="secondary-button protagonist-search"
+                onClick={() => void searchUsers()}
+                disabled={userSearchBusy}
+              >
+                {userSearchBusy ? '搜索中…' : '搜索'}
+              </button>
+            </div>
+            {userSearchError && <p className="form-error">{userSearchError}</p>}
+            {userSearched && userResults.length === 0 && !userSearchError && (
+              <p className="protagonist-hint">没有找到用户，可以直接填写名称。</p>
+            )}
+            {userResults.length > 0 && (
+              <div className="user-results">
+                {userResults.map((user) => (
+                  <button
+                    type="button"
+                    className="user-result"
+                    key={user.uid}
+                    onClick={() => {
+                      setProtagonistUser(user)
+                      setProtagonistName('')
+                      setUserResults([])
+                      setUserQuery(`${user.displayName}${user.uid}`)
+                      setUserSearched(false)
+                    }}
+                  >
+                    <span>{user.displayName}</span>
+                    <small>{user.uid}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            <input
+              type="text"
+              value={protagonistName}
+              onChange={(event) => {
+                setProtagonistName(event.target.value)
+                if (protagonistUser) setProtagonistUser(null)
+              }}
+              maxLength={20}
+              placeholder="搜不到？直接填写名称（可选）"
+              aria-label="神人名称"
+            />
+          </>
+        )}
+      </div>
+
       <label className="check-row">
         <input
           type="checkbox"
@@ -307,6 +455,7 @@ export function NewsSubmitSheet({
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [category, setCategory] = useState('同人')
+  const [characters, setCharacters] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -325,7 +474,7 @@ export function NewsSubmitSheet({
     try {
       await apiRequest<{ ok: boolean }>('/api/v1/submissions/news', {
         method: 'POST',
-        body: JSON.stringify({ title: title.trim(), body: body.trim(), category }),
+        body: JSON.stringify({ title: title.trim(), body: body.trim(), category, characters }),
       })
       onSubmitted('投稿已提交，等待管理员审核。')
     } catch (err) {
@@ -388,6 +537,8 @@ export function NewsSubmitSheet({
           ))}
         </div>
       </div>
+
+      <CharacterPicker value={characters} onChange={setCharacters} label="相关角色（可多选）" />
     </SheetShell>
   )
 }
@@ -414,6 +565,7 @@ export function EventSubmitSheet({
   const [groupName, setGroupName] = useState('')
   const [groupNumber, setGroupNumber] = useState('')
   const [groupLink, setGroupLink] = useState('')
+  const [characters, setCharacters] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -456,6 +608,7 @@ export function EventSubmitSheet({
           groupName: category === 'fan' ? groupName.trim() : '',
           groupNumber: category === 'fan' ? groupNumber.trim() : '',
           groupLink: category === 'fan' ? groupLink.trim() : '',
+          characters,
         }),
       })
       onSubmitted('活动已提交，后台审核通过后会出现在活动日历。')
@@ -580,6 +733,7 @@ export function EventSubmitSheet({
         />
         <small className="char-count">{description.length}/2000</small>
       </label>
+      <CharacterPicker value={characters} onChange={setCharacters} label="活动角色（可多选）" />
       <div className="form-grid-two">
         <label className="field">
           <span>纬度（可选）</span>

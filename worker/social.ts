@@ -3,6 +3,7 @@ import { isAllowedEmoji, pickTopEmojis } from './emojis'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { computeDeityScore } from './score'
+import { resolveCharacterTag } from './characters'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
@@ -206,6 +207,8 @@ export async function handleSocialApi(
       body?: unknown
       tag?: unknown
       anonymous?: unknown
+      protagonistUserId?: unknown
+      protagonistName?: unknown
     }>(request)
     const eventId = clean(payload?.eventId, 80)
     const title = clean(payload?.title, 120)
@@ -224,6 +227,28 @@ export async function handleSocialApi(
     }
     if (!eventId) return invalidInput()
 
+    let protagonistUserId: string | null = null
+    let protagonistName = ''
+    if (
+      payload?.protagonistUserId !== undefined &&
+      payload?.protagonistUserId !== null &&
+      payload?.protagonistUserId !== ''
+    ) {
+      if (typeof payload.protagonistUserId !== 'string') return invalidInput()
+      const targetId = payload.protagonistUserId.replace(/^#/, '').trim().toUpperCase()
+      const target = await env.DB.prepare(
+        "SELECT id, display_name FROM users WHERE id = ? AND status = 'active'",
+      )
+        .bind(targetId)
+        .first<{ id: string; display_name: string }>()
+      if (!target) return invalidInput()
+      protagonistUserId = target.id
+      protagonistName = target.display_name
+    } else if (typeof payload?.protagonistName === 'string') {
+      protagonistName = payload.protagonistName.trim()
+      if (protagonistName.length > 20) return invalidInput()
+    }
+
     const event = await env.DB.prepare('SELECT id FROM events WHERE id = ? AND published = 1')
       .bind(eventId)
       .first<{ id: string }>()
@@ -232,10 +257,21 @@ export async function handleSocialApi(
     const id = crypto.randomUUID()
     await env.DB.prepare(
       `INSERT INTO moment_submissions
-         (id, user_id, event_id, title, body, tag, anonymous, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+         (id, user_id, event_id, title, body, tag, anonymous, protagonist_user_id, protagonist_name, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
     )
-      .bind(id, user.id, eventId, title, body, tag, payload?.anonymous === true ? 1 : 0, new Date().toISOString())
+      .bind(
+        id,
+        user.id,
+        eventId,
+        title,
+        body,
+        tag,
+        payload?.anonymous === true ? 1 : 0,
+        protagonistUserId,
+        protagonistName,
+        new Date().toISOString(),
+      )
       .run()
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
   }
@@ -260,6 +296,7 @@ export async function handleSocialApi(
       groupName?: unknown
       groupNumber?: unknown
       groupLink?: unknown
+      characters?: unknown
     }>(request)
     const title = clean(payload?.title, 120)
     const description = clean(payload?.description, 2000)
@@ -276,11 +313,13 @@ export async function handleSocialApi(
     const groupLink = clean(payload?.groupLink, 500)
     const hasLat = typeof payload?.lat === 'number' && Number.isFinite(payload.lat)
     const hasLng = typeof payload?.lng === 'number' && Number.isFinite(payload.lng)
+    const characterTag = resolveCharacterTag(payload?.characters)
     if (
       title.length < 4 ||
       description.length < 4 ||
       !category ||
       !mode ||
+      !characterTag ||
       !isIsoDate(eventDate) ||
       !isValidTime(startTime) ||
       !isValidTime(endTime) ||
@@ -305,8 +344,8 @@ export async function handleSocialApi(
       `INSERT INTO event_submissions
          (id, user_id, title, description, category, mode, city, venue, lat, lng,
           event_date, start_time, end_time, host, group_name, group_number, group_link,
-          status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+          character_tag, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
     )
       .bind(
         id,
@@ -326,6 +365,7 @@ export async function handleSocialApi(
         groupName || null,
         groupNumber || null,
         groupLink || null,
+        characterTag,
         new Date().toISOString(),
       )
       .run()
@@ -340,20 +380,27 @@ export async function handleSocialApi(
       title?: unknown
       body?: unknown
       category?: unknown
+      characters?: unknown
     }>(request)
     const title = clean(payload?.title, 80)
     const body = clean(payload?.body, 2000)
     const category = clean(payload?.category, 20) || '同人'
-    if (title.length < 4 || body.length < 4 || !ALLOWED_NEWS_CATEGORIES.includes(category)) {
+    const characterTag = resolveCharacterTag(payload?.characters)
+    if (
+      title.length < 4 ||
+      body.length < 4 ||
+      !ALLOWED_NEWS_CATEGORIES.includes(category) ||
+      !characterTag
+    ) {
       return invalidInput()
     }
 
     const id = crypto.randomUUID()
     await env.DB.prepare(
-      `INSERT INTO news_submissions (id, user_id, category, title, body, status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      `INSERT INTO news_submissions (id, user_id, category, title, body, character_tag, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
     )
-      .bind(id, user.id, category, title, body, new Date().toISOString())
+      .bind(id, user.id, category, title, body, characterTag, new Date().toISOString())
       .run()
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
   }

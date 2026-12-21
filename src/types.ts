@@ -37,6 +37,7 @@ export interface EventItem {
   group_name?: string | null
   group_number?: string | null
   group_link?: string | null
+  character_tag?: string
 }
 
 export interface EventLocation {
@@ -63,6 +64,7 @@ export interface NewsItem {
   official: number
   pinned: number
   published_at: string
+  character_tag?: string
 }
 
 export interface NewsDetail extends NewsItem {
@@ -116,6 +118,7 @@ export interface MomentDetail extends HallSummary {
   detail: string
   protagonist: string
   protagonistNote: string
+  protagonistUser?: { uid: string; displayName: string } | null
   createdAt: string
   eventId: string
   eventMode: 'online' | 'offline'
@@ -206,6 +209,7 @@ export interface AdminEventItem {
   group_name?: string | null
   group_number?: string | null
   group_link?: string | null
+  character_tag?: string
 }
 
 export interface AdminNewsItem {
@@ -221,6 +225,7 @@ export interface AdminNewsItem {
   status: string
   published_at: string
   created_at: string
+  character_tag?: string
 }
 
 export interface MomentSubmissionItem {
@@ -232,6 +237,8 @@ export interface MomentSubmissionItem {
   tag: string
   anonymous: number
   status: string
+  protagonist_user_id?: string | null
+  protagonist_name?: string
   created_at: string
   eventTitle: string
   userName: string
@@ -244,6 +251,7 @@ export interface NewsSubmissionItem {
   title: string
   body: string
   status: string
+  character_tag?: string
   created_at: string
   userName: string
 }
@@ -266,6 +274,7 @@ export interface EventSubmissionItem {
   group_name: string | null
   group_number: string | null
   group_link: string | null
+  character_tag?: string
   status: string
   created_at: string
   userName: string

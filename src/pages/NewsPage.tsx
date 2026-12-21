@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CharacterFilter } from '../components/CharacterPicker'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { NewsSubmitSheet } from '../components/SubmissionSheet'
@@ -8,7 +9,7 @@ import type { NewsItem } from '../types'
 type NewsSection = 'activity' | 'community'
 
 const sections: Array<{ key: NewsSection; label: string; emptyTitle: string }> = [
-  { key: 'activity', label: '活动动态', emptyTitle: '还没有活动动态' },
+  { key: 'activity', label: '官方动态', emptyTitle: '还没有官方动态' },
   { key: 'community', label: '社区动态', emptyTitle: '还没有社区动态' },
 ]
 
@@ -18,10 +19,14 @@ function shortDate(value: string): string {
 
 export function NewsPage() {
   const [section, setSection] = useState<NewsSection>('activity')
+  const [characterFilter, setCharacterFilter] = useState('all')
   const { status, items } = useCollection<NewsItem>(`/api/v1/news?section=${section}`)
   const [submitOpen, setSubmitOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const activeSection = sections.find((item) => item.key === section) ?? sections[0]
+  const filteredItems = items.filter(
+    (item) => characterFilter === 'all' || (item.character_tag || '综合') === characterFilter,
+  )
 
   return (
     <section className="page news-page">
@@ -45,6 +50,10 @@ export function NewsPage() {
         ))}
       </div>
 
+      <div className="page-filter-row">
+        <CharacterFilter value={characterFilter} onChange={setCharacterFilter} />
+      </div>
+
       {section === 'community' && (
         <section className="news-cta">
           <div>
@@ -66,17 +75,18 @@ export function NewsPage() {
 
       {status === 'error' && <EmptyState icon="news" title="暂时无法读取" />}
 
-      {status === 'ready' && items.length === 0 && (
+      {status === 'ready' && filteredItems.length === 0 && (
         <EmptyState icon="news" title={activeSection.emptyTitle} />
       )}
 
-      {status === 'ready' && items.length > 0 && (
+      {status === 'ready' && filteredItems.length > 0 && (
         <div className="simple-list news-list">
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <a className="simple-card news-card" href={`#news/${encodeURIComponent(item.id)}`} key={item.id}>
               <div>
                 <span className="event-tags">
                   <span className="tag tag--fan">{item.category}</span>
+                  <span className="tag tag--character">{item.character_tag || '综合'}</span>
                   {item.pinned === 1 && <span className="tag tag--today">置顶</span>}
                 </span>
                 <h2>{item.title}</h2>

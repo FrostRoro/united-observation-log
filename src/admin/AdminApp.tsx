@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import '../App.css'
 import './admin.css'
+import { CharacterPicker } from '../components/CharacterPicker'
 import { Icon } from '../components/Icon'
 import { PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
@@ -189,6 +190,7 @@ interface EventFormState {
   endTime: string
   host: string
   description: string
+  characters: string[]
 }
 
 const emptyEvent: EventFormState = {
@@ -204,6 +206,7 @@ const emptyEvent: EventFormState = {
   endTime: '',
   host: '',
   description: '',
+  characters: [],
 }
 
 function EventsSection() {
@@ -344,6 +347,11 @@ function EventsSection() {
             />
           </label>
         </div>
+        <CharacterPicker
+          value={form.characters}
+          onChange={(next) => update('characters', next)}
+          label="活动角色（可多选）"
+        />
         {error && <p className="form-error">{error}</p>}
       </form>
 
@@ -362,6 +370,7 @@ function EventsSection() {
                     {item.event_date} · {item.city || '—'} · {item.category === 'official' ? '官方' : '同人'}
                   </p>
                 </div>
+                <span className="chip">{item.character_tag || '综合'}</span>
                 <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
               </article>
             ))}
@@ -773,6 +782,7 @@ interface NewsFormState {
   source: string
   official: boolean
   pinned: boolean
+  characters: string[]
 }
 
 const emptyNews: NewsFormState = {
@@ -784,6 +794,7 @@ const emptyNews: NewsFormState = {
   source: '联合观测站',
   official: false,
   pinned: false,
+  characters: [],
 }
 
 function NewsSection() {
@@ -832,7 +843,7 @@ function NewsSection() {
               value={form.section}
               onChange={(event) => update('section', event.target.value as NewsFormState['section'])}
             >
-              <option value="activity">活动动态</option>
+              <option value="activity">官方动态</option>
               <option value="community">社区动态</option>
             </select>
           </label>
@@ -883,6 +894,11 @@ function NewsSection() {
             </label>
           </div>
         </div>
+        <CharacterPicker
+          value={form.characters}
+          onChange={(next) => update('characters', next)}
+          label="资讯角色（可多选）"
+        />
         {error && <p className="form-error">{error}</p>}
       </form>
 
@@ -898,9 +914,10 @@ function NewsSection() {
                 <div>
                   <h3>{item.title}</h3>
                   <p>
-                    {item.section === 'activity' ? '活动动态' : '社区动态'} · {item.source}
+                    {item.section === 'activity' ? '官方动态' : '社区动态'} · {item.source}
                   </p>
                 </div>
+                <span className="chip">{item.character_tag || '综合'}</span>
                 <span className="chip">{item.category}</span>
               </article>
             ))}
@@ -995,7 +1012,8 @@ function ReviewSection() {
                   <h3>{item.title}</h3>
                   <p>
                     {item.userName} · {item.category === 'official' ? '官方' : '同人'} ·{' '}
-                    {item.mode === 'online' ? '线上' : '线下'} · {item.event_date}
+                    {item.mode === 'online' ? '线上' : '线下'} · {item.event_date} · 角色{' '}
+                    {item.character_tag || '综合'}
                   </p>
                   <p>
                     {[item.city, item.venue].filter(Boolean).join(' · ') || '线上'}
@@ -1042,7 +1060,10 @@ function ReviewSection() {
                 <div>
                   <h3>{item.title}</h3>
                   <p>
-                    {item.userName} · {item.eventTitle}
+                    {item.userName} · {item.eventTitle} · 神人{' '}
+                    {item.protagonist_user_id
+                      ? `${item.protagonist_name || '观测者'}（#${item.protagonist_user_id}）`
+                      : item.protagonist_name || '未设置'}
                   </p>
                   <p className="admin-review-body">{item.body}</p>
                 </div>
@@ -1080,7 +1101,7 @@ function ReviewSection() {
                 <div>
                   <h3>{item.title}</h3>
                   <p>
-                    {item.userName} · {item.category}
+                    {item.userName} · {item.category} · 角色 {item.character_tag || '综合'}
                   </p>
                   <p className="admin-review-body">{item.body}</p>
                 </div>
