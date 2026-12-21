@@ -285,11 +285,12 @@ export function MapPage({ theme }: { theme: Theme }) {
               </button>
             )
           })}
-          <a className="filter-chip map-online-link" href="#online">
-            <Icon name="signal" size={14} />
-            线上观测站
-          </a>
         </div>
+
+        <a className="map-online-link" href="#online">
+          <Icon name="signal" size={14} />
+          线上观测
+        </a>
 
         <div className="map-zoom" role="group" aria-label="地图缩放">
           <button

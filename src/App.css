@@ -2805,7 +2805,7 @@
   position: absolute;
   top: 14px;
   left: 14px;
-  right: 14px;
+  right: 108px;
   z-index: 520;
   display: flex;
   gap: 8px;
@@ -2974,6 +2974,11 @@
     right: auto;
   }
 
+  .map-online-link {
+    top: 22px;
+    right: 28px;
+  }
+
   .map-zoom {
     top: 74px;
     left: 28px;
@@ -2982,9 +2987,19 @@
   .map-event-card {
     left: 28px;
     bottom: 24px;
-    width: min(520px, calc(100% - 56px));
-    padding: 20px;
+    width: min(620px, calc(100% - 56px));
+    gap: 10px;
+    padding: 24px;
     transform: none;
+  }
+
+  .map-event-title {
+    font-size: 21px;
+  }
+
+  .map-event-meta,
+  .map-event-footer {
+    font-size: 12px;
   }
 
   .map-event-card:hover {
@@ -3056,9 +3071,32 @@
 }
 
 .map-online-link {
-  flex-shrink: 0;
-  color: var(--text-2);
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 530;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  color: #f3f8ff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
   text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: #0a1424;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+
+.map-online-link:hover {
+  color: #ffffff;
+  background: #14243b;
+}
+
+.map-online-link:active {
+  transform: scale(0.96);
 }
 
 .moment-section h2 {
