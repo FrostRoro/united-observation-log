@@ -1029,6 +1029,13 @@
   color: var(--cyan);
 }
 
+.nav-item--map.is-active .nav-icon {
+  color: var(--text);
+  background: var(--chip-bg);
+  box-shadow: none;
+  transform: none;
+}
+
 .app,
 .app-topbar,
 .app-nav,
