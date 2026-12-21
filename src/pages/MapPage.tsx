@@ -5,11 +5,10 @@ import type { EventItem } from '../types'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
-// Tianditu's console currently requires the security key (sk) in addition to
-// the API key (tk). Fill in TIANDITU_SK in the Tianditu console or disable the
-// security-key switch for the browser key, then the map will use Tianditu.
+// Tianditu browser key. Tianditu may require the security key (sk) in addition
+// to the API key (tk); when tiles fail the map falls back to OpenStreetMap.
 const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
-const TIANDITU_SK = ''
+const TIANDITU_SK = '47fbb0dd56d18ff31acd39c3b37d43dd'
 const USE_TIANDITU = Boolean(TIANDITU_KEY)
 
 function tiandituUrl(layer: 'vec' | 'cva') {
