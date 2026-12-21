@@ -1272,13 +1272,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 36px;
   margin-top: 4px;
 }
 
 .activity-segment--compact {
   display: grid;
   grid-template-columns: repeat(2, auto);
+  align-items: center;
   width: auto;
+  height: 36px;
   margin: 0;
   padding: 3px;
   gap: 2px;
@@ -1286,16 +1289,21 @@
 }
 
 .activity-segment--compact button {
-  padding: 5px 8px;
+  height: 28px;
+  padding: 0 8px;
   gap: 4px;
   font-size: 10px;
   border-radius: 9px;
 }
 
 .activities-publish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: auto;
+  height: 36px;
   min-height: 0;
-  padding: 8px 11px;
+  padding: 0 12px;
   font-size: 11px;
   border-radius: 11px;
   white-space: nowrap;
@@ -3904,8 +3912,8 @@
   }
 
   .page-header h1 {
-    font-size: 22px;
-    line-height: 1.2;
+    font-size: 44px;
+    line-height: 1;
   }
 
   .page-header .page-eyebrow {
@@ -3921,6 +3929,35 @@
 
   .activities-head .page-header {
     margin: 0;
+  }
+
+  .activities-head-actions {
+    height: 44px;
+    align-items: center;
+  }
+
+  .activity-segment--compact {
+    height: 44px;
+    align-items: center;
+    padding: 3px;
+    border-radius: 14px;
+  }
+
+  .activity-segment--compact button {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 11px;
+    border-radius: 10px;
+  }
+
+  .activities-publish {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 16px;
+    font-size: 12px;
+    border-radius: 14px;
   }
 
   .activities-head .icon-button {
