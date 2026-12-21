@@ -52,14 +52,6 @@ export interface NewsDetail extends NewsItem {
   body: string
 }
 
-export type ReactionKind = 'laugh' | 'iconic' | 'moved'
-
-export interface ReactionCounts {
-  laugh: number
-  iconic: number
-  moved: number
-}
-
 export interface MomentComment {
   id: string
   body: string
@@ -84,8 +76,14 @@ export interface HallItem {
   protagonistNote: string
   eventTitle: string
   eventDate: string
-  reactionCounts?: ReactionCounts
+  createdAt?: string
+  ratingCount?: number
+  ratingAverage?: number | null
+  reactionCount?: number
   commentCount?: number
+  emojiCounts?: Record<string, number>
+  topEmojis?: string[]
+  myEmojis?: string[]
 }
 
 export interface HallSummary {
@@ -111,12 +109,17 @@ export interface MomentDetail extends HallSummary {
   eventLat: number | null
   eventLng: number | null
   comments?: MomentComment[]
-  reactionCounts?: ReactionCounts
   myRating?: number | null
-  myReactions?: ReactionKind[]
   viewer?: Viewer | null
   ratingCount?: number
   ratingAverage?: number | null
+  reactionCount?: number
+  commentCount?: number
+  emojiCounts?: Record<string, number>
+  topEmojis?: string[]
+  myEmojis?: string[]
+  emojiOptions?: string[]
+  defaultEmojis?: string[]
 }
 
 export interface MyMomentSubmission {

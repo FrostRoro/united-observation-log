@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { EventMiniMap } from '../components/EventMiniMap'
 import { Icon } from '../components/Icon'
 import { MomentSubmitSheet } from '../components/SubmissionSheet'
 import { ApiError, apiRequest } from '../lib/api'
@@ -131,6 +132,18 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
               </div>
             )}
           </dl>
+
+          {typeof state.item.lat === 'number' &&
+            typeof state.item.lng === 'number' &&
+            Number.isFinite(state.item.lat) &&
+            Number.isFinite(state.item.lng) && (
+              <section className="event-section event-location-section">
+                <div className="section-heading">
+                  <h2>活动位置</h2>
+                </div>
+                <EventMiniMap lat={state.item.lat} lng={state.item.lng} title={state.item.title} />
+              </section>
+            )}
 
           {state.hall.length > 0 && (
             <section className="event-section">

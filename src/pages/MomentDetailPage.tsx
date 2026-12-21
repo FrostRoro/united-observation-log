@@ -1,20 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { EmojiBar, type EmojiBarUpdate } from '../components/EmojiBar'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { ApiError, apiRequest } from '../lib/api'
-import type { MomentComment, MomentDetail, ReactionKind } from '../types'
+import type { MomentComment, MomentDetail } from '../types'
 
 type MomentState =
   | { status: 'loading' }
   | { status: 'ready'; item: MomentDetail }
   | { status: 'not_found' }
   | { status: 'error' }
-
-const reactionOptions: Array<{ kind: ReactionKind; label: string }> = [
-  { kind: 'laugh', label: '笑死' },
-  { kind: 'iconic', label: '名场面' },
-  { kind: 'moved', label: '感动' },
-]
 
 function dateLabel(value: string): string {
   return value.slice(0, 10).replaceAll('-', '.')
@@ -32,12 +27,17 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
       ok: boolean
       item: MomentDetail
       comments?: MomentComment[]
-      reactionCounts?: MomentDetail['reactionCounts']
+      emojiCounts?: Record<string, number>
+      topEmojis?: string[]
+      myEmojis?: string[]
       myRating?: number | null
-      myReactions?: ReactionKind[]
       viewer?: MomentDetail['viewer']
       ratingCount?: number
       ratingAverage?: number | null
+      reactionCount?: number
+      commentCount?: number
+      emojiOptions?: string[]
+      defaultEmojis?: string[]
     }>(`/api/v1/hall/${encodeURIComponent(momentId)}`)
       .then((payload) => {
         if (cancelled) return
@@ -46,12 +46,17 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
           item: {
             ...payload.item,
             comments: payload.comments ?? [],
-            reactionCounts: payload.reactionCounts ?? { laugh: 0, iconic: 0, moved: 0 },
+            emojiCounts: payload.emojiCounts ?? {},
+            topEmojis: payload.topEmojis ?? [],
+            myEmojis: payload.myEmojis ?? [],
             myRating: payload.myRating ?? null,
-            myReactions: payload.myReactions ?? [],
             viewer: payload.viewer ?? null,
             ratingCount: payload.ratingCount ?? 0,
             ratingAverage: payload.ratingAverage ?? null,
+            reactionCount: payload.reactionCount ?? 0,
+            commentCount: payload.commentCount ?? 0,
+            emojiOptions: payload.emojiOptions ?? [],
+            defaultEmojis: payload.defaultEmojis ?? [],
           },
         })
       })
@@ -90,6 +95,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
         myRating: number
         ratingCount: number
         ratingAverage: number | null
+        score: number
       }>(`/api/v1/hall/${encodeURIComponent(momentId)}/rating`, {
         method: 'POST',
         body: JSON.stringify({ stars }),
@@ -99,6 +105,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
         myRating: payload.myRating,
         ratingCount: payload.ratingCount,
         ratingAverage: payload.ratingAverage,
+        score: payload.score,
       }))
     } catch (error) {
       setActionError(error instanceof ApiError && error.status === 401 ? '请先登录后再评分。' : '评分没有保存成功，请稍后再试。')
@@ -107,29 +114,15 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
     }
   }
 
-  const toggleReaction = async (kind: ReactionKind) => {
-    if (state.status !== 'ready' || !state.item.viewer) return
-    setBusy(true)
-    setActionError('')
-    try {
-      const payload = await apiRequest<{
-        ok: boolean
-        reactionCounts: MomentDetail['reactionCounts']
-        myReactions: ReactionKind[]
-      }>(`/api/v1/hall/${encodeURIComponent(momentId)}/reactions`, {
-        method: 'POST',
-        body: JSON.stringify({ kind }),
-      })
-      updateItem((item) => ({
-        ...item,
-        reactionCounts: payload.reactionCounts,
-        myReactions: payload.myReactions,
-      }))
-    } catch (error) {
-      setActionError(error instanceof ApiError && error.status === 401 ? '请先登录后再表态。' : '表态没有保存成功，请稍后再试。')
-    } finally {
-      setBusy(false)
-    }
+  const updateEmojis = (update: EmojiBarUpdate) => {
+    updateItem((item) => ({
+      ...item,
+      emojiCounts: update.emojiCounts,
+      topEmojis: update.topEmojis,
+      myEmojis: update.myEmojis,
+      reactionCount: update.reactionCount,
+      score: update.score,
+    }))
   }
 
   const submitComment = async (event: FormEvent<HTMLFormElement>) => {
@@ -140,13 +133,20 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
     setBusy(true)
     setActionError('')
     try {
-      const payload = await apiRequest<{ ok: boolean; comment: MomentComment }>(
+      const payload = await apiRequest<{
+        ok: boolean
+        comment: MomentComment
+        score: number
+        commentCount: number
+      }>(
         `/api/v1/hall/${encodeURIComponent(momentId)}/comments`,
         { method: 'POST', body: JSON.stringify({ body }) },
       )
       updateItem((item) => ({
         ...item,
         comments: [payload.comment, ...(item.comments ?? [])],
+        score: payload.score,
+        commentCount: payload.commentCount,
       }))
       setCommentBody('')
     } catch (error) {
@@ -241,26 +241,16 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
                 </span>
               </div>
 
-              <div className="reaction-row">
-                {reactionOptions.map((option) => {
-                  const count = state.item.reactionCounts?.[option.kind] ?? 0
-                  const active = state.item.myReactions?.includes(option.kind) ?? false
-                  return (
-                    <button
-                      type="button"
-                      key={option.kind}
-                      className={`reaction-button${active ? ' is-active' : ''}`}
-                      onClick={() => toggleReaction(option.kind)}
-                      disabled={busy || !state.item.viewer}
-                      aria-pressed={active}
-                    >
-                      <Icon name="spark" size={14} />
-                      {option.label}
-                      <span>{count}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              {state.item.emojiOptions && state.item.emojiOptions.length > 0 && (
+                <EmojiBar
+                  entryId={momentId}
+                  topEmojis={state.item.topEmojis ?? []}
+                  emojiCounts={state.item.emojiCounts ?? {}}
+                  myEmojis={state.item.myEmojis ?? []}
+                  emojiOptions={state.item.emojiOptions}
+                  onUpdate={updateEmojis}
+                />
+              )}
 
               {!state.item.viewer && (
                 <p className="login-hint">

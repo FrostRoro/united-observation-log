@@ -21,8 +21,10 @@ import {
   verificationEmailsInLastHour,
   verifyEmailToken,
 } from './email'
+import { DEFAULT_EMOJIS, EMOJI_OPTIONS, pickTopEmojis } from './emojis'
 import type { Env } from './env'
 import { json, readJson } from './http'
+import { computeDeityScore } from './score'
 import { handleSocialApi } from './social'
 import { uidFromIndex } from './uid'
 import { verificationPage } from './verify-page'
@@ -581,17 +583,46 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .first()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
     const hallResult = await env.DB.prepare(
-      `SELECT m.id, m.title, m.tag, m.score,
-              e.title AS eventTitle, e.event_date AS eventDate
+      `SELECT m.id, m.title, m.tag, m.created_at AS createdAt,
+              e.title AS eventTitle, e.event_date AS eventDate,
+              (SELECT COUNT(*) FROM ratings r WHERE r.entry_id = m.id) AS ratingCount,
+              (SELECT AVG(r.stars) FROM ratings r WHERE r.entry_id = m.id) AS ratingAverage,
+              (SELECT COUNT(*) FROM emoji_reactions er WHERE er.entry_id = m.id) AS reactionCount,
+              (SELECT COUNT(*) FROM comments c WHERE c.entry_id = m.id AND c.status = 'published') AS commentCount
          FROM moment_entries m
          JOIN events e ON e.id = m.event_id
         WHERE m.event_id = ? AND m.status = 'published'
-        ORDER BY m.score DESC, m.created_at DESC
-        LIMIT 3`,
+        ORDER BY m.created_at DESC`,
     )
       .bind(id)
       .all()
-    return json({ ok: true, item, hall: hallResult.results ?? [] })
+    const hall = (hallResult.results ?? [])
+      .map((row) => {
+        const value = row as Record<string, unknown>
+        const ratingCount = Number(value.ratingCount ?? 0)
+        const ratingAverage =
+          typeof value.ratingAverage === 'number' ? value.ratingAverage : null
+        const reactionCount = Number(value.reactionCount ?? 0)
+        const commentCount = Number(value.commentCount ?? 0)
+        return {
+          id: value.id,
+          title: value.title,
+          tag: value.tag,
+          eventTitle: value.eventTitle,
+          eventDate: value.eventDate,
+          createdAt: String(value.createdAt ?? ''),
+          score: computeDeityScore({
+            ratingAverage,
+            ratingCount,
+            reactionCount,
+            commentCount,
+          }),
+        }
+      })
+      .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 3)
+      .map(({ createdAt: _createdAt, ...entry }) => entry)
+    return json({ ok: true, item, hall })
   }
 
   if (url.pathname === '/api/v1/events') {
@@ -650,10 +681,10 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
         WHERE m.id = ? AND m.status = 'published'`,
     )
       .bind(id)
-      .first()
+      .first<Record<string, unknown>>()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
     const viewer = await getSessionUser(request, env)
-    const [commentsResult, ratingAggregate, reactionCountsResult, myReactionResult] = await Promise.all([
+    const [commentsResult, ratingAggregate, emojiCountsResult, myEmojiResult] = await Promise.all([
       env.DB.prepare(
         `SELECT c.id, c.body, c.created_at AS createdAt,
                 COALESCE(u.display_name, '观测者') AS userName,
@@ -671,71 +702,148 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
         .bind(id)
         .first<{ count: number; average: number | null }>(),
       env.DB.prepare(
-        'SELECT kind, COUNT(*) AS count FROM reactions WHERE entry_id = ? GROUP BY kind',
+        'SELECT emoji, COUNT(*) AS count FROM emoji_reactions WHERE entry_id = ? GROUP BY emoji',
       )
         .bind(id)
-        .all<{ kind: string; count: number }>(),
+        .all<{ emoji: string; count: number }>(),
       viewer
-        ? env.DB.prepare('SELECT kind FROM reactions WHERE entry_id = ? AND user_id = ?')
+        ? env.DB.prepare('SELECT emoji FROM emoji_reactions WHERE entry_id = ? AND user_id = ?')
             .bind(id, viewer.id)
-            .all<{ kind: string }>()
-        : Promise.resolve({ results: [] as Array<{ kind: string }> }),
+            .all<{ emoji: string }>()
+        : Promise.resolve({ results: [] as Array<{ emoji: string }> }),
     ])
     const myRating = viewer
       ? await env.DB.prepare('SELECT stars FROM ratings WHERE entry_id = ? AND user_id = ?')
           .bind(id, viewer.id)
           .first<{ stars: number }>()
       : null
-    const reactionCounts = { laugh: 0, iconic: 0, moved: 0 }
-    for (const row of reactionCountsResult.results ?? []) {
-      if (row.kind === 'laugh' || row.kind === 'iconic' || row.kind === 'moved') {
-        reactionCounts[row.kind] = row.count
-      }
+    const emojiCounts: Record<string, number> = {}
+    for (const row of emojiCountsResult.results ?? []) {
+      emojiCounts[row.emoji] = row.count
     }
+    const reactionCount = Object.values(emojiCounts).reduce((sum, count) => sum + count, 0)
+    const commentCount = commentsResult.results?.length ?? 0
+    const ratingCount = ratingAggregate?.count ?? 0
+    const ratingAverage = ratingAggregate?.average ?? null
     return json({
       ok: true,
-      item,
+      item: {
+        ...item,
+        score: computeDeityScore({
+          ratingAverage,
+          ratingCount,
+          reactionCount,
+          commentCount,
+        }),
+      },
       comments: commentsResult.results ?? [],
-      reactionCounts,
+      emojiCounts,
+      topEmojis: pickTopEmojis(emojiCounts),
+      myEmojis: (myEmojiResult.results ?? []).map((row) => row.emoji),
       myRating: myRating?.stars ?? null,
-      myReactions: (myReactionResult.results ?? []).map((row) => row.kind),
       viewer: viewer
         ? { id: viewer.id, uid: `#${viewer.id}`, displayName: viewer.display_name }
         : null,
-      ratingCount: ratingAggregate?.count ?? 0,
-      ratingAverage: ratingAggregate?.average ?? null,
+      ratingCount,
+      ratingAverage,
+      reactionCount,
+      commentCount,
+      emojiOptions: [...EMOJI_OPTIONS],
+      defaultEmojis: [...DEFAULT_EMOJIS],
     })
   }
 
   if (url.pathname === '/api/v1/hall') {
-    const result = await env.DB.prepare(
-      `SELECT m.id, m.event_id AS eventId, m.title, m.tag, m.score,
-              m.protagonist, m.protagonist_note AS protagonistNote,
-              e.title AS eventTitle, e.event_date AS eventDate,
-              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'laugh') AS laughCount,
-              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'iconic') AS iconicCount,
-              (SELECT COUNT(*) FROM reactions r WHERE r.entry_id = m.id AND r.kind = 'moved') AS movedCount,
-              (SELECT COUNT(*) FROM comments c WHERE c.entry_id = m.id AND c.status = 'published') AS commentCount
-         FROM moment_entries m
-         JOIN events e ON e.id = m.event_id
-        WHERE m.status = 'published'
-        ORDER BY m.score DESC, m.created_at DESC
-        LIMIT 100`,
-    ).all()
+    const viewer = await getSessionUser(request, env)
+    const [result, emojiResult, myEmojiResult] = await Promise.all([
+      env.DB.prepare(
+        `SELECT m.id, m.event_id AS eventId, m.title, m.tag,
+                m.protagonist, m.protagonist_note AS protagonistNote,
+                m.created_at AS createdAt,
+                e.title AS eventTitle, e.event_date AS eventDate,
+                (SELECT COUNT(*) FROM ratings r WHERE r.entry_id = m.id) AS ratingCount,
+                (SELECT AVG(r.stars) FROM ratings r WHERE r.entry_id = m.id) AS ratingAverage,
+                (SELECT COUNT(*) FROM emoji_reactions er WHERE er.entry_id = m.id) AS reactionCount,
+                (SELECT COUNT(*) FROM comments c WHERE c.entry_id = m.id AND c.status = 'published') AS commentCount
+           FROM moment_entries m
+           JOIN events e ON e.id = m.event_id
+          WHERE m.status = 'published'
+          ORDER BY m.created_at DESC
+          LIMIT 500`,
+      ).all(),
+      env.DB.prepare(
+        `SELECT entry_id AS entryId, emoji, COUNT(*) AS count
+           FROM emoji_reactions
+          GROUP BY entry_id, emoji`,
+      ).all<{ entryId: string; emoji: string; count: number }>(),
+      viewer
+        ? env.DB.prepare(
+            'SELECT entry_id AS entryId, emoji FROM emoji_reactions WHERE user_id = ?',
+          )
+            .bind(viewer.id)
+            .all<{ entryId: string; emoji: string }>()
+        : Promise.resolve({ results: [] as Array<{ entryId: string; emoji: string }> }),
+    ])
+
+    const emojiCountsByEntry = new Map<string, Record<string, number>>()
+    for (const row of emojiResult.results ?? []) {
+      const counts = emojiCountsByEntry.get(row.entryId) ?? {}
+      counts[row.emoji] = row.count
+      emojiCountsByEntry.set(row.entryId, counts)
+    }
+    const myEmojisByEntry = new Map<string, string[]>()
+    for (const row of myEmojiResult.results ?? []) {
+      const emojis = myEmojisByEntry.get(row.entryId) ?? []
+      emojis.push(row.emoji)
+      myEmojisByEntry.set(row.entryId, emojis)
+    }
+
     const items = (result.results ?? []).map((row) => {
-      const item = row as Record<string, unknown>
-      const { laughCount, iconicCount, movedCount, commentCount, ...rest } = item
+      const value = row as Record<string, unknown>
+      const id = String(value.id ?? '')
+      const emojiCounts = emojiCountsByEntry.get(id) ?? {}
+      const ratingCount = Number(value.ratingCount ?? 0)
+      const ratingAverage =
+        typeof value.ratingAverage === 'number' ? value.ratingAverage : null
+      const reactionCount = Number(value.reactionCount ?? 0)
+      const commentCount = Number(value.commentCount ?? 0)
       return {
-        ...rest,
-        reactionCounts: {
-          laugh: Number(laughCount ?? 0),
-          iconic: Number(iconicCount ?? 0),
-          moved: Number(movedCount ?? 0),
-        },
-        commentCount: Number(commentCount ?? 0),
+        id,
+        eventId: value.eventId,
+        title: value.title,
+        tag: value.tag,
+        protagonist: value.protagonist,
+        protagonistNote: value.protagonistNote,
+        eventTitle: value.eventTitle,
+        eventDate: value.eventDate,
+        createdAt: String(value.createdAt ?? ''),
+        score: computeDeityScore({
+          ratingAverage,
+          ratingCount,
+          reactionCount,
+          commentCount,
+        }),
+        ratingCount,
+        ratingAverage,
+        reactionCount,
+        commentCount,
+        emojiCounts,
+        topEmojis: pickTopEmojis(emojiCounts),
+        myEmojis: myEmojisByEntry.get(id) ?? [],
       }
     })
-    return json({ ok: true, total: items.length, items })
+    items.sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt))
+
+    return json({
+      ok: true,
+      total: items.length,
+      items,
+      emojiOptions: [...EMOJI_OPTIONS],
+      defaultEmojis: [...DEFAULT_EMOJIS],
+      viewer: viewer
+        ? { id: viewer.id, uid: `#${viewer.id}`, displayName: viewer.display_name }
+        : null,
+    })
   }
 
   return null

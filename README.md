@@ -152,7 +152,10 @@ united-observation-log/
 - 统一使用 `/api/v1/...` 前缀；
 - 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/news/:id`、`GET /api/v1/hall`、`GET /api/v1/hall/:id`；
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
-- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`；互动与投稿要求登录，评论即时公开，名场面和社区动态投稿进入后台审核；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`；互动与投稿要求登录，评论即时公开，名场面和社区动态投稿进入后台审核；
+- 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），贴表情数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
+- 贴表情：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户贴表情后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
+- 活动详情页包含天地图小地图，标出活动所在位置；
 - 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`、`GET /api/v1/admin/users`；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
 - 后续模块：地图点位、用户投稿、打卡、评分、评论、通知与更多审核能力；

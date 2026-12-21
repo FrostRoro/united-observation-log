@@ -1,14 +1,23 @@
 import { getSessionUser } from './auth'
+import { isAllowedEmoji, pickTopEmojis } from './emojis'
 import type { Env } from './env'
 import { json, readJson } from './http'
+import { computeDeityScore } from './score'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
 const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status: 400 })
 
 const ALLOWED_TAGS = ['名场面', '笑死', '离谱', '温柔', '感动']
-const ALLOWED_REACTIONS = ['laugh', 'iconic', 'moved']
 const ALLOWED_NEWS_CATEGORIES = ['同人', '返图', '指南', '闲谈']
+
+interface EntryStats {
+  ratingCount: number
+  ratingAverage: number | null
+  reactionCount: number
+  commentCount: number
+  score: number
+}
 
 function clean(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
@@ -23,27 +32,59 @@ async function publishedEntry(env: Env, id: string): Promise<boolean> {
   return Boolean(row)
 }
 
-async function reactionSummary(env: Env, entryId: string, userId: string) {
-  const countsResult = await env.DB.prepare(
-    'SELECT kind, COUNT(*) AS count FROM reactions WHERE entry_id = ? GROUP BY kind',
+async function entryStats(env: Env, entryId: string): Promise<EntryStats> {
+  const row = await env.DB.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM ratings WHERE entry_id = ?) AS ratingCount,
+       (SELECT AVG(stars) FROM ratings WHERE entry_id = ?) AS ratingAverage,
+       (SELECT COUNT(*) FROM emoji_reactions WHERE entry_id = ?) AS reactionCount,
+       (SELECT COUNT(*) FROM comments WHERE entry_id = ? AND status = 'published') AS commentCount`,
   )
-    .bind(entryId)
-    .all<{ kind: string; count: number }>()
-  const myResult = await env.DB.prepare(
-    'SELECT kind FROM reactions WHERE entry_id = ? AND user_id = ?',
-  )
-    .bind(entryId, userId)
-    .all<{ kind: string }>()
+    .bind(entryId, entryId, entryId, entryId)
+    .first<{
+      ratingCount: number
+      ratingAverage: number | null
+      reactionCount: number
+      commentCount: number
+    }>()
 
-  const reactionCounts = { laugh: 0, iconic: 0, moved: 0 }
-  for (const row of countsResult.results ?? []) {
-    if (row.kind === 'laugh' || row.kind === 'iconic' || row.kind === 'moved') {
-      reactionCounts[row.kind] = row.count
-    }
+  const stats = {
+    ratingCount: row?.ratingCount ?? 0,
+    ratingAverage: row?.ratingAverage ?? null,
+    reactionCount: row?.reactionCount ?? 0,
+    commentCount: row?.commentCount ?? 0,
   }
   return {
-    reactionCounts,
-    myReactions: (myResult.results ?? []).map((row) => row.kind),
+    ...stats,
+    score: computeDeityScore({
+      ratingAverage: stats.ratingAverage,
+      ratingCount: stats.ratingCount,
+      reactionCount: stats.reactionCount,
+      commentCount: stats.commentCount,
+    }),
+  }
+}
+
+async function emojiSummary(env: Env, entryId: string, userId: string) {
+  const [countsResult, myResult] = await Promise.all([
+    env.DB.prepare(
+      'SELECT emoji, COUNT(*) AS count FROM emoji_reactions WHERE entry_id = ? GROUP BY emoji',
+    )
+      .bind(entryId)
+      .all<{ emoji: string; count: number }>(),
+    env.DB.prepare('SELECT emoji FROM emoji_reactions WHERE entry_id = ? AND user_id = ?')
+      .bind(entryId, userId)
+      .all<{ emoji: string }>(),
+  ])
+
+  const emojiCounts: Record<string, number> = {}
+  for (const row of countsResult.results ?? []) {
+    emojiCounts[row.emoji] = row.count
+  }
+  return {
+    emojiCounts,
+    topEmojis: pickTopEmojis(emojiCounts),
+    myEmojis: (myResult.results ?? []).map((row) => row.emoji),
   }
 }
 
@@ -66,7 +107,7 @@ export async function handleSocialApi(
     const action = hallActionMatch[2]
     const payload = await readJson<{
       stars?: unknown
-      kind?: unknown
+      emoji?: unknown
       body?: unknown
     }>(request)
 
@@ -83,42 +124,36 @@ export async function handleSocialApi(
       )
         .bind(user.id, entryId, stars, now, now)
         .run()
-      const aggregate = await env.DB.prepare(
-        'SELECT COUNT(*) AS count, AVG(stars) AS average FROM ratings WHERE entry_id = ?',
-      )
-        .bind(entryId)
-        .first<{ count: number; average: number | null }>()
-      return json({
-        ok: true,
-        myRating: stars,
-        ratingCount: aggregate?.count ?? 0,
-        ratingAverage: aggregate?.average ?? null,
-      })
+      return json({ ok: true, myRating: stars, ...(await entryStats(env, entryId)) })
     }
 
     if (action === 'reactions') {
-      const kind = payload?.kind
-      if (typeof kind !== 'string' || !ALLOWED_REACTIONS.includes(kind)) return invalidInput()
+      const emoji = payload?.emoji
+      if (!isAllowedEmoji(emoji)) return invalidInput()
       const existing = await env.DB.prepare(
-        'SELECT 1 AS present FROM reactions WHERE user_id = ? AND entry_id = ? AND kind = ?',
+        'SELECT 1 AS present FROM emoji_reactions WHERE user_id = ? AND entry_id = ? AND emoji = ?',
       )
-        .bind(user.id, entryId, kind)
+        .bind(user.id, entryId, emoji)
         .first<{ present: number }>()
       if (existing) {
         await env.DB.prepare(
-          'DELETE FROM reactions WHERE user_id = ? AND entry_id = ? AND kind = ?',
+          'DELETE FROM emoji_reactions WHERE user_id = ? AND entry_id = ? AND emoji = ?',
         )
-          .bind(user.id, entryId, kind)
+          .bind(user.id, entryId, emoji)
           .run()
       } else {
         await env.DB.prepare(
-          'INSERT INTO reactions (user_id, entry_id, kind, created_at) VALUES (?, ?, ?, ?)',
+          'INSERT INTO emoji_reactions (user_id, entry_id, emoji, created_at) VALUES (?, ?, ?, ?)',
         )
-          .bind(user.id, entryId, kind, new Date().toISOString())
+          .bind(user.id, entryId, emoji, new Date().toISOString())
           .run()
       }
-      const summary = await reactionSummary(env, entryId, user.id)
-      return json({ ok: true, ...summary })
+      return json({
+        ok: true,
+        emoji,
+        ...(await emojiSummary(env, entryId, user.id)),
+        ...(await entryStats(env, entryId)),
+      })
     }
 
     const body = clean(payload?.body, 500)
@@ -141,6 +176,7 @@ export async function handleSocialApi(
           userName: user.display_name,
           userUid: user.id,
         },
+        ...(await entryStats(env, entryId)),
       },
       { status: 201 },
     )
