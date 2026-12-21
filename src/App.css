@@ -1087,6 +1087,10 @@
   background: var(--button-grad);
 }
 
+.filter-chip.is-active .filter-dot {
+  background: var(--accent-ink);
+}
+
 .filter-dot {
   width: 6px;
   height: 6px;
@@ -1266,6 +1270,10 @@
 
 .cal-day.is-selected .cal-num {
   color: var(--accent-ink);
+}
+
+.cal-day.is-selected .cal-dot {
+  background: var(--accent-ink);
 }
 
 .cal-dots {
