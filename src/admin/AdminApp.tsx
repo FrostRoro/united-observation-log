@@ -913,9 +913,9 @@ function ReviewSection() {
         news: NewsSubmissionItem[]
         event: EventSubmissionItem[]
       }>('/api/v1/admin/submissions')
-      setMoment(payload.moment)
-      setNews(payload.news)
-      setEvent(payload.event)
+      setMoment(payload.moment ?? [])
+      setNews(payload.news ?? [])
+      setEvent(payload.event ?? [])
       setError('')
     } catch (err) {
       setError(errorText(errorCode(err)))
@@ -934,9 +934,9 @@ function ReviewSection() {
     }>('/api/v1/admin/submissions')
       .then((payload) => {
         if (cancelled) return
-        setMoment(payload.moment)
-        setNews(payload.news)
-        setEvent(payload.event)
+        setMoment(payload.moment ?? [])
+        setNews(payload.news ?? [])
+        setEvent(payload.event ?? [])
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(errorText(errorCode(err)))

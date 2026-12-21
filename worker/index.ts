@@ -879,7 +879,8 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const id = decodeURIComponent(eventMatch[1])
     const item = await env.DB.prepare(
       `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
-              start_time, end_time, timezone, host, attendees, created_at, updated_at
+              start_time, end_time, timezone, host, attendees,
+              group_name, group_number, group_link, created_at, updated_at
          FROM events
         WHERE id = ? AND published = 1`,
     )

@@ -368,6 +368,10 @@ export function EventSubmitSheet({
       setError('经纬度需要同时填写，或都留空。')
       return
     }
+    if (hasLat && (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng)))) {
+      setError('经纬度需要填写有效数字。')
+      return
+    }
     if (category === 'fan' && (groupName.trim() || groupNumber.trim() || groupLink.trim())) {
       if (!groupName.trim() || !/^\d{5,12}$/.test(groupNumber.trim())) {
         setError('活动群需要填写群名称和 5–12 位群号。')
