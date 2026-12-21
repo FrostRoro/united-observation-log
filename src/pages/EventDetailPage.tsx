@@ -297,7 +297,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             </button>
             <button type="button" className="primary-button" onClick={() => setSubmitOpen(true)}>
               <Icon name="send" size={16} />
-              投稿本期名场面
+              投稿本期神人事件
             </button>
           </div>
           {notice && (

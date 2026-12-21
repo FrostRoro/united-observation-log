@@ -18,7 +18,8 @@
 - 发布活动和后台活动点位均支持地点搜索：输入地点名称后由天地图搜索返回候选地点，自动填入名称、城市和经纬度；
 - 活动详情页使用演示版风格的渐变封面、标签、日期时间地点、本期神人榜与活动介绍；同人活动可展示活动群名称、群号和 QQ 群分享链接；
 - 神人榜条目可进入神人事件详情页，查看事件信息、评分、表态与评论，并关联到活动；
-- 神人榜支持登录用户投稿名场面；资讯支持社区动态投稿与详情页；线上观测页为静态展示页，并已接入活动日历和时间轴；
+- 神人榜支持按活动筛选：筛选页选择年份、月份后点选活动，返回神人榜只展示该活动的神人事件，并可清除筛选；
+- 神人榜支持登录用户投稿神人事件，事件标签默认提供“难绷”“感动”，并可通过加号添加 2–4 字自定义标签；资讯支持社区动态投稿与详情页；线上观测页为静态展示页，并已接入活动日历和时间轴；
 - 个人页显示投稿、评论、评分统计，可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
@@ -157,7 +158,7 @@ united-observation-log/
 - 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/news/:id`、`GET /api/v1/hall`、`GET /api/v1/hall/:id`；
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
 - 账号：注册页可直接设置昵称（最长 10 个字符，留空使用默认昵称）；登录后“我的”页面以“昵称#UID”显示，例如“霜洛#0000”；
-- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，名场面、社区动态和活动投稿进入后台审核；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；
 - 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），贴表情数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
 - 贴表情：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户贴表情后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
 - 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；

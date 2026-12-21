@@ -465,7 +465,7 @@ export function ProfilePage() {
               <article className="my-submission" key={`moment-${item.id}`}>
                 <div>
                   <span className="event-tags">
-                    <span className="tag tag--fan">名场面</span>
+                    <span className="tag tag--fan">神人事件</span>
                     <span className={`tag tag--${item.status}`}>
                       {item.status === 'approved'
                         ? '已通过'
@@ -556,7 +556,7 @@ export function ProfilePage() {
           </details>
           <details>
             <summary>隐私与数据</summary>
-            <p>邮箱用于账号登录和验证。公开投稿会显示你的昵称；匿名投稿不会显示观测员编号。</p>
+            <p>邮箱用于账号登录和验证。公开投稿会显示你的昵称；匿名投稿不会显示观测者编号。</p>
           </details>
           <details>
             <summary>非官方声明</summary>

@@ -49,7 +49,7 @@ VALUES
     NULL,
     '示例神人事件｜交换观测笔记',
     '用于测试神人榜列表与详情跳转的示例内容。',
-    '', '', '名场面', 4.8, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    '', '', '难绷', 4.8, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
   ),
   (
     'demo-moment-2',
@@ -57,5 +57,5 @@ VALUES
     NULL,
     '示例神人事件｜现场大合唱',
     '用于测试神人榜列表展示的第二条示例内容。',
-    '', '', '名场面', 4.3, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    '', '', '感动', 4.3, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
   );

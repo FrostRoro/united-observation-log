@@ -8,7 +8,6 @@ const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, 
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
 const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status: 400 })
 
-const ALLOWED_TAGS = ['名场面', '笑死', '离谱', '温柔', '感动']
 const ALLOWED_NEWS_CATEGORIES = ['同人', '返图', '指南', '闲谈']
 
 interface EntryStats {
@@ -211,8 +210,18 @@ export async function handleSocialApi(
     const eventId = clean(payload?.eventId, 80)
     const title = clean(payload?.title, 120)
     const body = clean(payload?.body, 1000)
-    const tag = clean(payload?.tag, 20) || '名场面'
-    if (title.length < 4 || !ALLOWED_TAGS.includes(tag)) return invalidInput()
+    const rawTag = typeof payload?.tag === 'string' ? payload.tag.trim() : ''
+    const tag = rawTag || '难绷'
+    const tagLength = Array.from(tag).length
+    if (
+      title.length < 4 ||
+      tag === '名场面' ||
+      /\s/.test(tag) ||
+      tagLength < 2 ||
+      tagLength > 4
+    ) {
+      return invalidInput()
+    }
     if (!eventId) return invalidInput()
 
     const event = await env.DB.prepare('SELECT id FROM events WHERE id = ? AND published = 1')

@@ -5,7 +5,7 @@ import { PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem } from '../types'
 
-const momentTags = ['名场面', '笑死', '离谱', '温柔', '感动']
+const momentTags = ['难绷', '感动']
 const newsTags = ['同人', '返图', '指南', '闲谈']
 
 function eventLabel(event: EventItem): string {
@@ -108,10 +108,32 @@ export function MomentSubmitSheet({
   const [eventId, setEventId] = useState(initialEventId ?? '')
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
-  const [tag, setTag] = useState('名场面')
+  const [tag, setTag] = useState('难绷')
+  const [tagOptions, setTagOptions] = useState<string[]>(momentTags)
+  const [customTagOpen, setCustomTagOpen] = useState(false)
+  const [customTag, setCustomTag] = useState('')
+  const [tagError, setTagError] = useState('')
   const [anonymous, setAnonymous] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  const addCustomTag = () => {
+    const value = customTag.trim()
+    const length = Array.from(value).length
+    if (value === '名场面') {
+      setTagError('请使用新的标签名称。')
+      return
+    }
+    if (length < 2 || length > 4 || /\s/.test(value)) {
+      setTagError('自定义标签需要 2 到 4 个字。')
+      return
+    }
+    setTagOptions((current) => (current.includes(value) ? current : [...current, value]))
+    setTag(value)
+    setCustomTag('')
+    setCustomTagOpen(false)
+    setTagError('')
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -166,8 +188,8 @@ export function MomentSubmitSheet({
 
   return (
     <SheetShell
-      eyebrow="SUBMIT A MOMENT"
-      title="投稿名场面"
+      eyebrow="SUBMIT A DEITY EVENT"
+      title="投稿神人事件"
       intro="写下活动里发生的一件具体的事，并关联到那场活动。通过审核后，它会进入神人榜。"
       onClose={onClose}
       onSubmit={submit}
@@ -214,7 +236,7 @@ export function MomentSubmitSheet({
       <div className="field">
         <span>事件标签</span>
         <div className="tag-options">
-          {momentTags.map((item) => (
+          {tagOptions.map((item) => (
             <label className="tag-option" key={item}>
               <input
                 type="radio"
@@ -226,7 +248,41 @@ export function MomentSubmitSheet({
               <span>{item}</span>
             </label>
           ))}
+          <button
+            type="button"
+            className="tag-add"
+            onClick={() => {
+              setCustomTagOpen((current) => !current)
+              setTagError('')
+            }}
+            aria-label="自定义标签"
+            aria-expanded={customTagOpen}
+          >
+            +
+          </button>
         </div>
+        {customTagOpen && (
+          <div className="custom-tag-row">
+            <input
+              type="text"
+              value={customTag}
+              onChange={(event) => setCustomTag(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  addCustomTag()
+                }
+              }}
+              maxLength={4}
+              placeholder="输入 2–4 个字"
+              aria-label="自定义标签"
+            />
+            <button type="button" className="secondary-button" onClick={addCustomTag}>
+              添加
+            </button>
+          </div>
+        )}
+        {tagError && <p className="form-error">{tagError}</p>}
       </div>
 
       <label className="check-row">
@@ -235,7 +291,7 @@ export function MomentSubmitSheet({
           checked={anonymous}
           onChange={(event) => setAnonymous(event.target.checked)}
         />
-        <span>匿名投稿（不在页面显示观测员编号）</span>
+        <span>匿名投稿（不在页面显示观测者编号）</span>
       </label>
     </SheetShell>
   )
