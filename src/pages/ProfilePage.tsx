@@ -277,51 +277,53 @@ export function ProfilePage() {
         <PageHeader eyebrow="MY LOG" title="我的" />
 
         <div className="profile-card">
-        {user.avatarUrl ? (
-          <img className="profile-avatar profile-avatar--image" src={user.avatarUrl} alt="" />
-        ) : (
-          <div className="profile-avatar" aria-hidden="true">
-            {initial}
+          <div className="profile-card-top">
+            {user.avatarUrl ? (
+              <img className="profile-avatar profile-avatar--image" src={user.avatarUrl} alt="" />
+            ) : (
+              <div className="profile-avatar" aria-hidden="true">
+                {initial}
+              </div>
+            )}
+            <div className="profile-main">
+              <p className="profile-uid">{user.uid}</p>
+              <h2>{user.displayName}</h2>
+              <p className="profile-email">{user.email}</p>
+              <p className="profile-email-status">
+                <span className={user.emailVerified ? 'chip' : 'chip chip--muted'}>
+                  {user.emailVerified ? '已验证' : '未验证'}
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={logout}
+              disabled={busy}
+              aria-label="退出登录"
+              title="退出登录"
+            >
+              <Icon name="logout" size={17} />
+            </button>
           </div>
-        )}
-        <div className="profile-main">
-          <p className="profile-uid">{user.uid}</p>
-          <h2>{user.displayName}</h2>
-          <p className="profile-email">{user.email}</p>
-          <p className="profile-email-status">
-            <span className={user.emailVerified ? 'chip' : 'chip chip--muted'}>
-              {user.emailVerified ? '已验证' : '未验证'}
-            </span>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={logout}
-          disabled={busy}
-          aria-label="退出登录"
-          title="退出登录"
-        >
-          <Icon name="logout" size={17} />
-        </button>
-      </div>
 
-      <div className="profile-actions">
-        {!user.emailVerified && (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={resendVerification}
-            disabled={busy || !user.email}
-          >
-            {busy ? '请稍候…' : '重新发送验证邮件'}
-          </button>
-        )}
-        <button type="button" className="secondary-button" onClick={openEdit}>
-          <Icon name="edit" size={15} />
-          编辑资料
-        </button>
-      </div>
+          <div className="profile-actions">
+            {!user.emailVerified && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={resendVerification}
+                disabled={busy || !user.email}
+              >
+                {busy ? '请稍候…' : '重新发送验证邮件'}
+              </button>
+            )}
+            <button type="button" className="secondary-button" onClick={openEdit}>
+              <Icon name="edit" size={15} />
+              编辑资料
+            </button>
+          </div>
+        </div>
       {verificationStatus && (
         <p
           className={
