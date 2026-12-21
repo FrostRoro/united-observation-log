@@ -36,6 +36,13 @@
   background: var(--brand-grad);
 }
 
+.admin-logo {
+  display: block;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
 .admin-kicker {
   display: block;
   margin-bottom: 2px;

@@ -54,6 +54,13 @@
   box-shadow: 0 8px 24px rgba(112, 206, 255, 0.2);
 }
 
+.brand-logo {
+  display: block;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
 .brand-copy {
   display: flex;
   flex-direction: column;

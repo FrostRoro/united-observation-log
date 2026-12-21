@@ -68,7 +68,7 @@ function App() {
       <header className="app-topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
-            <Icon name="orbit" size={24} />
+            <img className="brand-logo" src="/logo-mark.png" alt="" />
           </span>
           <div className="brand-copy">
             <span className="brand-kicker">UNITED OBSERVATION LOG</span>

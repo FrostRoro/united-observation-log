@@ -84,7 +84,7 @@ function AdminLogin({
       <header className="admin-gate-top">
         <div className="admin-brand">
           <span className="admin-mark" aria-hidden="true">
-            <Icon name="orbit" size={22} />
+            <img className="admin-logo" src="/logo-mark.png" alt="" />
           </span>
           <div>
             <span className="admin-kicker">UNITED OBSERVATION LOG · {APP_VERSION}</span>
@@ -1221,7 +1221,7 @@ function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
       <header className="admin-topbar">
         <div className="admin-brand">
           <span className="admin-mark" aria-hidden="true">
-            <Icon name="orbit" size={22} />
+            <img className="admin-logo" src="/logo-mark.png" alt="" />
           </span>
           <div>
             <span className="admin-kicker">UNITED OBSERVATION LOG · {APP_VERSION}</span>
