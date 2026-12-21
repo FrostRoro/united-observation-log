@@ -59,6 +59,30 @@ export interface HallItem {
   eventDate: string
 }
 
+export interface HallSummary {
+  id: string
+  title: string
+  tag: string
+  score: number
+  eventTitle: string
+  eventDate: string
+}
+
+export interface MomentDetail extends HallSummary {
+  detail: string
+  protagonist: string
+  protagonistNote: string
+  createdAt: string
+  eventId: string
+  eventMode: 'online' | 'offline'
+  eventCity: string | null
+  eventVenue: string | null
+  eventCategory: 'official' | 'fan'
+  eventDescription: string
+  eventLat: number | null
+  eventLng: number | null
+}
+
 export interface AdminEventItem {
   id: string
   title: string

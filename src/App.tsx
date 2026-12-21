@@ -6,6 +6,7 @@ import { ActivitiesPage } from './pages/ActivitiesPage'
 import { EventDetailPage } from './pages/EventDetailPage'
 import { HallPage } from './pages/HallPage'
 import { MapPage } from './pages/MapPage'
+import { MomentDetailPage } from './pages/MomentDetailPage'
 import { NewsPage } from './pages/NewsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import type { TabKey } from './types'
@@ -18,7 +19,10 @@ const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'profile', label: '我的', icon: 'user' },
 ]
 
-type Route = { name: 'tab'; tab: TabKey } | { name: 'event'; id: string }
+type Route =
+  | { name: 'tab'; tab: TabKey }
+  | { name: 'event'; id: string }
+  | { name: 'moment'; id: string }
 
 const isTabKey = (value: string): value is TabKey => tabs.some((tab) => tab.key === value)
 
@@ -27,6 +31,10 @@ function parseRoute(): Route {
   if (value.startsWith('event/')) {
     const id = decodeURIComponent(value.slice('event/'.length))
     if (id) return { name: 'event', id }
+  }
+  if (value.startsWith('moment/')) {
+    const id = decodeURIComponent(value.slice('moment/'.length))
+    if (id) return { name: 'moment', id }
   }
   return { name: 'tab', tab: isTabKey(value) ? value : 'map' }
 }
@@ -62,19 +70,20 @@ function App() {
           <button
             type="button"
             className="icon-button"
-            onClick={toggleTheme}
+            onClick={(event) => toggleTheme({ x: event.clientX, y: event.clientY })}
             aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
             title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
           </button>
-          <span className="fan-badge">非官方粉丝项目</span>
         </div>
       </header>
 
       <main className="app-main">
         {route.name === 'event' ? (
           <EventDetailPage key={route.id} eventId={route.id} />
+        ) : route.name === 'moment' ? (
+          <MomentDetailPage key={route.id} momentId={route.id} />
         ) : (
           <>
             {route.tab === 'activities' && <ActivitiesPage />}

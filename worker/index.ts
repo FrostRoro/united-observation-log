@@ -526,7 +526,18 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .bind(id)
       .first()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
-    return json({ ok: true, item })
+    const hallResult = await env.DB.prepare(
+      `SELECT m.id, m.title, m.tag, m.score,
+              e.title AS eventTitle, e.event_date AS eventDate
+         FROM moment_entries m
+         JOIN events e ON e.id = m.event_id
+        WHERE m.event_id = ? AND m.status = 'published'
+        ORDER BY m.score DESC, m.created_at DESC
+        LIMIT 3`,
+    )
+      .bind(id)
+      .all()
+    return json({ ok: true, item, hall: hallResult.results ?? [] })
   }
 
   if (url.pathname === '/api/v1/events') {
@@ -554,6 +565,25 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       .all()
     const items = result.results ?? []
     return json({ ok: true, section, total: items.length, items })
+  }
+
+  const hallMatch = url.pathname.match(/^\/api\/v1\/hall\/([^/]+)$/)
+  if (hallMatch) {
+    const id = decodeURIComponent(hallMatch[1])
+    const item = await env.DB.prepare(
+      `SELECT m.id, m.event_id AS eventId, m.title, m.detail, m.tag, m.score,
+              m.protagonist, m.protagonist_note AS protagonistNote, m.created_at AS createdAt,
+              e.title AS eventTitle, e.event_date AS eventDate, e.mode AS eventMode,
+              e.city AS eventCity, e.venue AS eventVenue, e.category AS eventCategory,
+              e.description AS eventDescription, e.lat AS eventLat, e.lng AS eventLng
+         FROM moment_entries m
+         JOIN events e ON e.id = m.event_id
+        WHERE m.id = ? AND m.status = 'published'`,
+    )
+      .bind(id)
+      .first()
+    if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    return json({ ok: true, item })
   }
 
   if (url.pathname === '/api/v1/hall') {

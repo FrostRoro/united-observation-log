@@ -51,7 +51,7 @@ function AdminLogin({
 }: {
   onLogin: (user: User) => void
   theme: 'dark' | 'light'
-  onToggleTheme: () => void
+  onToggleTheme: (origin?: { x: number; y: number }) => void
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -90,7 +90,7 @@ function AdminLogin({
         <button
           type="button"
           className="icon-button"
-          onClick={onToggleTheme}
+          onClick={(event) => onToggleTheme({ x: event.clientX, y: event.clientY })}
           aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
@@ -745,7 +745,7 @@ function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
           <button
             type="button"
             className="icon-button"
-            onClick={toggleTheme}
+            onClick={(event) => toggleTheme({ x: event.clientX, y: event.clientY })}
             aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />

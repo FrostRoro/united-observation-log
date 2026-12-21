@@ -3,7 +3,23 @@ import * as L from 'leaflet'
 import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+// Tianditu's console currently requires the security key (sk) in addition to
+// the API key (tk). Fill in TIANDITU_SK in the Tianditu console or disable the
+// security-key switch for the browser key, then the map will use Tianditu.
+const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
+const TIANDITU_SK = ''
+const USE_TIANDITU = Boolean(TIANDITU_KEY && TIANDITU_SK)
+
+function tiandituUrl(layer: 'vec' | 'cva') {
+  const sk = TIANDITU_SK ? `&sk=${encodeURIComponent(TIANDITU_SK)}` : ''
+  return (
+    `https://t{s}.tianditu.gov.cn/${layer}_w/wmts?SERVICE=WMTS&REQUEST=GetTile` +
+    `&VERSION=1.0.0&LAYER=${layer}&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles` +
+    `&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=${encodeURIComponent(TIANDITU_KEY)}${sk}`
+  )
+}
 
 const markerIcon = L.divIcon({
   className: 'obs-marker',
@@ -60,17 +76,34 @@ export function MapPage() {
       attributionControl: true,
     })
 
-    const tiles = L.tileLayer(TILE_URL, {
+    const tileOptions = {
       minZoom: 3,
       maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors',
-    })
+      subdomains: USE_TIANDITU ? ['0', '1', '2', '3', '4', '5', '6', '7'] : ['a', 'b', 'c'],
+      attribution: USE_TIANDITU
+        ? '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>'
+        : '&copy; OpenStreetMap contributors',
+    }
+
     let tileErrors = 0
-    tiles.on('tileerror', () => {
+    const handleTileError = () => {
       tileErrors += 1
       if (tileErrors >= 4) setTilesFailed(true)
-    })
-    tiles.addTo(map)
+    }
+
+    if (USE_TIANDITU) {
+      const baseLayer = L.tileLayer(tiandituUrl('vec'), tileOptions)
+      const labelLayer = L.tileLayer(tiandituUrl('cva'), {
+        ...tileOptions,
+        zIndex: 410,
+      })
+      baseLayer.on('tileerror', handleTileError).addTo(map)
+      labelLayer.on('tileerror', handleTileError).addTo(map)
+    } else {
+      L.tileLayer(OSM_TILE_URL, tileOptions)
+        .on('tileerror', handleTileError)
+        .addTo(map)
+    }
 
     const markers = L.layerGroup().addTo(map)
     mapRef.current = map

@@ -2,22 +2,25 @@ import { useEffect, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { ApiError, apiRequest } from '../lib/api'
-import type { EventItem } from '../types'
+import type { EventItem, HallSummary } from '../types'
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'ready'; item: EventItem }
+  | { status: 'ready'; item: EventItem; hall: HallSummary[] }
   | { status: 'not_found' }
   | { status: 'error' }
 
 export function EventDetailPage({ eventId }: { eventId: string }) {
   const [state, setState] = useState<DetailState>({ status: 'loading' })
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; item: EventItem }>(`/api/v1/events/${encodeURIComponent(eventId)}`)
+    apiRequest<{ ok: boolean; item: EventItem; hall: HallSummary[] }>(
+      `/api/v1/events/${encodeURIComponent(eventId)}`,
+    )
       .then((payload) => {
-        if (!cancelled) setState({ status: 'ready', item: payload.item })
+        if (!cancelled) setState({ status: 'ready', item: payload.item, hall: payload.hall ?? [] })
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -54,14 +57,32 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       {state.status === 'error' && <EmptyState icon="calendar" title="暂时无法读取" />}
 
       {state.status === 'ready' && (
-        <article className="event-detail">
-          <p className="page-eyebrow">EVENT</p>
-          <h1>{state.item.title}</h1>
-
-          <div className="detail-chips">
-            <span className="chip">{state.item.category === 'official' ? '官方' : '同人'}</span>
-            <span className="chip">{state.item.mode === 'online' ? '线上' : '线下'}</span>
-          </div>
+        <>
+          <article className={`event-hero event-hero--${state.item.mode}`}>
+            <span className="event-hero-ring event-hero-ring--one" aria-hidden="true" />
+            <span className="event-hero-ring event-hero-ring--two" aria-hidden="true" />
+            <p className="page-eyebrow">EVENT FILE</p>
+            <h1>{state.item.title}</h1>
+            <div className="detail-chips">
+              <span className="chip">{state.item.category === 'official' ? '官方' : '同人'}</span>
+              <span className="chip">{state.item.mode === 'online' ? '线上' : '线下'}</span>
+              {state.item.event_date === today && <span className="chip">今天</span>}
+            </div>
+            <div className="event-hero-meta">
+              {state.item.event_date}
+              {(state.item.start_time || state.item.end_time) && (
+                <span>
+                  {state.item.start_time || '—'}
+                  {state.item.end_time ? `–${state.item.end_time}` : ''}
+                </span>
+              )}
+              <span>
+                {state.item.mode === 'online'
+                  ? '线上'
+                  : [state.item.city, state.item.venue].filter(Boolean).join(' · ') || '线下'}
+              </span>
+            </div>
+          </article>
 
           <dl className="detail-meta">
             <div>
@@ -93,8 +114,39 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             )}
           </dl>
 
-          {state.item.description && <p className="event-description">{state.item.description}</p>}
-        </article>
+          {state.hall.length > 0 && (
+            <section className="event-section">
+              <div className="section-heading">
+                <h2>本期神人榜</h2>
+                <span>{state.hall.length} 条</span>
+              </div>
+              <div className="related-hall-list">
+                {state.hall.map((entry) => (
+                  <a className="related-hall" href={`#moment/${encodeURIComponent(entry.id)}`} key={entry.id}>
+                    <span className="related-hall-main">
+                      <span className="event-tags">
+                        <span className="tag tag--fan">{entry.tag}</span>
+                      </span>
+                      <strong>{entry.title}</strong>
+                    </span>
+                    <span className="related-hall-score">
+                      <small>神人指数</small>
+                      <b>{entry.score.toFixed(1)}</b>
+                    </span>
+                    <Icon name="chevron" size={18} />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="event-section">
+            <div className="section-heading">
+              <h2>关于这场观测</h2>
+            </div>
+            <p className="event-description">{state.item.description || '—'}</p>
+          </section>
+        </>
       )}
     </section>
   )

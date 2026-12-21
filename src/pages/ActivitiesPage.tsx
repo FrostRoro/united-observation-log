@@ -1,14 +1,250 @@
+import { useState, type ReactNode } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
-export function ActivitiesPage() {
-  const { status, items } = useCollection<EventItem>('/api/v1/events')
+type FilterKey = 'all' | 'official' | 'fan' | 'online' | 'offline'
+type ActivityView = 'calendar' | 'timeline'
+
+const filters: Array<{ key: FilterKey; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'official', label: '官方' },
+  { key: 'fan', label: '同人' },
+  { key: 'online', label: '线上' },
+  { key: 'offline', label: '线下' },
+]
+
+const pad2 = (value: number) => String(value).padStart(2, '0')
+const weekdayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+function weekdayShort(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return weekdayNames[new Date(year, month - 1, day).getDay()]
+}
+
+function matchesFilter(event: EventItem, filter: FilterKey): boolean {
+  if (filter === 'all') return true
+  if (filter === 'official' || filter === 'fan') return event.category === filter
+  return event.mode === filter
+}
+
+function sortByDateAsc(a: EventItem, b: EventItem): number {
+  return (
+    a.event_date.localeCompare(b.event_date) ||
+    (a.start_time || '').localeCompare(b.start_time || '')
+  )
+}
+
+function EventCard({
+  event,
+  variant,
+  today,
+}: {
+  event: EventItem
+  variant: ActivityView
+  today: string
+}) {
+  const day = Number(event.event_date.slice(8, 10))
+  const venue =
+    event.mode === 'online'
+      ? '线上'
+      : [event.city, event.venue].filter(Boolean).join(' · ') || '—'
+  const timeRange =
+    event.start_time || event.end_time
+      ? `${event.start_time || '—'}${event.end_time ? `–${event.end_time}` : ''}`
+      : ''
 
   return (
-    <section className="page">
-      <PageHeader eyebrow="ACTIVITIES" title="活动" />
+    <a className={`event-card event-card--${variant}`} href={`#event/${encodeURIComponent(event.id)}`}>
+      <span className="event-side">
+        <span className="event-side-big">
+          {variant === 'timeline' ? pad2(day) : event.start_time || '--:--'}
+        </span>
+        <span className="event-side-small">
+          {variant === 'timeline' ? weekdayShort(event.event_date) : event.timezone || 'CST'}
+        </span>
+      </span>
+
+      <span className="event-main">
+        <span className="event-tags">
+          <span className={`tag tag--${event.category}`}>
+            {event.category === 'official' ? '官方' : '同人'}
+          </span>
+          <span className={`tag tag--${event.mode}`}>
+            {event.mode === 'online' ? '线上' : '线下'}
+          </span>
+          {event.event_date === today && <span className="tag tag--today">今天</span>}
+        </span>
+        <span className="event-title">{event.title}</span>
+        <span className="event-meta">
+          {variant === 'timeline' && timeRange && <span>{timeRange}</span>}
+          <span>{venue}</span>
+        </span>
+      </span>
+
+      <span className="event-arrow">
+        <Icon name="chevron" size={18} />
+      </span>
+    </a>
+  )
+}
+
+export function ActivitiesPage() {
+  const { status, items } = useCollection<EventItem>('/api/v1/events')
+  const [todayDate] = useState(() => new Date())
+  const today = `${todayDate.getFullYear()}-${pad2(todayDate.getMonth() + 1)}-${pad2(todayDate.getDate())}`
+
+  const [filter, setFilter] = useState<FilterKey>('all')
+  const [view, setView] = useState<ActivityView>('calendar')
+  const [calendar, setCalendar] = useState(() => ({
+    year: todayDate.getFullYear(),
+    month: todayDate.getMonth(),
+    selectedDate: today,
+  }))
+
+  const filtered = items.filter((event) => matchesFilter(event, filter))
+  const monthKey = `${calendar.year}-${pad2(calendar.month + 1)}`
+  const monthEvents = filtered
+    .filter((event) => event.event_date.slice(0, 7) === monthKey)
+    .sort(sortByDateAsc)
+  const selectedEvents = filtered
+    .filter((event) => event.event_date === calendar.selectedDate)
+    .sort(sortByDateAsc)
+
+  const daysInMonth = new Date(calendar.year, calendar.month + 1, 0).getDate()
+  const firstWeekday = (new Date(calendar.year, calendar.month, 1).getDay() + 6) % 7
+
+  const cells: ReactNode[] = []
+  for (let i = 0; i < firstWeekday; i += 1) {
+    cells.push(<span className="cal-day is-blank" key={`blank-start-${i}`} aria-hidden="true" />)
+  }
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = `${calendar.year}-${pad2(calendar.month + 1)}-${pad2(day)}`
+    const dayEvents = monthEvents.filter((event) => event.event_date === date)
+    const classes = ['cal-day']
+    if (dayEvents.length > 0) classes.push('has-event')
+    if (date === today) classes.push('is-today')
+    if (date === calendar.selectedDate) classes.push('is-selected')
+    cells.push(
+      <button
+        className={classes.join(' ')}
+        key={date}
+        type="button"
+        aria-pressed={date === calendar.selectedDate}
+        onClick={() => setCalendar((current) => ({ ...current, selectedDate: date }))}
+      >
+        <span className="cal-num">{day}</span>
+        <span className="cal-dots">
+          {dayEvents.slice(0, 3).map((event) => (
+            <span className={`cal-dot cat-${event.category}`} key={event.id} />
+          ))}
+        </span>
+      </button>,
+    )
+  }
+  const remainder = (7 - (cells.length % 7)) % 7
+  for (let i = 0; i < remainder; i += 1) {
+    cells.push(<span className="cal-day is-blank" key={`blank-end-${i}`} aria-hidden="true" />)
+  }
+
+  const changeMonth = (delta: number) => {
+    const next = new Date(calendar.year, calendar.month + delta, 1)
+    const year = next.getFullYear()
+    const month = next.getMonth()
+    const nextMonthEvents = filtered
+      .filter((event) => event.event_date.slice(0, 7) === `${year}-${pad2(month + 1)}`)
+      .sort(sortByDateAsc)
+    const todayKey = `${year}-${pad2(month + 1)}-${pad2(todayDate.getDate())}`
+    const selectedDate =
+      year === todayDate.getFullYear() && month === todayDate.getMonth()
+        ? nextMonthEvents.some((event) => event.event_date === today)
+          ? today
+          : nextMonthEvents[0]?.event_date ?? todayKey
+        : nextMonthEvents[0]?.event_date ?? `${year}-${pad2(month + 1)}-01`
+    setCalendar({ year, month, selectedDate })
+  }
+
+  const goToday = () => {
+    const current = new Date()
+    setCalendar({
+      year: current.getFullYear(),
+      month: current.getMonth(),
+      selectedDate: `${current.getFullYear()}-${pad2(current.getMonth() + 1)}-${pad2(current.getDate())}`,
+    })
+    setView('calendar')
+  }
+
+  const timelineEvents = filtered
+    .slice()
+    .sort((a, b) => b.event_date.localeCompare(a.event_date) || (b.start_time || '').localeCompare(a.start_time || ''))
+
+  const timelineGroups: Array<{ key: string; label: string; items: EventItem[] }> = []
+  for (const event of timelineEvents) {
+    const key = event.event_date.slice(0, 7)
+    const last = timelineGroups[timelineGroups.length - 1]
+    if (last && last.key === key) {
+      last.items.push(event)
+    } else {
+      const [year, month] = event.event_date.split('-').map(Number)
+      timelineGroups.push({ key, label: `${year}年${month}月`, items: [event] })
+    }
+  }
+
+  const dayHeading = `${Number(calendar.selectedDate.slice(5, 7))}月${Number(calendar.selectedDate.slice(8, 10))}日 · ${weekdayShort(calendar.selectedDate)}`
+
+  return (
+    <section className="page activities-page">
+      <div className="activities-head">
+        <PageHeader eyebrow="OBSERVATION CALENDAR" title="活动" />
+        <button type="button" className="icon-button" onClick={goToday} aria-label="今天" title="今天">
+          <Icon name="calendar" size={17} />
+        </button>
+      </div>
+
+      <div className="filter-chips" role="tablist" aria-label="活动筛选">
+        {filters.map((item) => {
+          const count = items.filter((event) => matchesFilter(event, item.key)).length
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.key}
+              className={`filter-chip${filter === item.key ? ' is-active' : ''}`}
+              onClick={() => setFilter(item.key)}
+            >
+              <span className={`filter-dot filter-dot--${item.key}`} />
+              {item.label}
+              <span className="filter-count">{count}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="segmented activity-segment" role="tablist" aria-label="活动展示方式">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'calendar'}
+          className={view === 'calendar' ? 'is-active' : ''}
+          onClick={() => setView('calendar')}
+        >
+          <Icon name="calendar" size={15} />
+          日历
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'timeline'}
+          className={view === 'timeline' ? 'is-active' : ''}
+          onClick={() => setView('timeline')}
+        >
+          <Icon name="list" size={15} />
+          时间轴
+        </button>
+      </div>
 
       {status === 'loading' && <p className="loading-line">正在读取…</p>}
 
@@ -16,21 +252,85 @@ export function ActivitiesPage() {
 
       {status === 'ready' && items.length === 0 && <EmptyState icon="calendar" title="还没有活动" />}
 
-      {status === 'ready' && items.length > 0 && (
-        <div className="simple-list">
-          {items.map((event) => (
-            <a className="simple-card" href={`#event/${encodeURIComponent(event.id)}`} key={event.id}>
-              <div>
-                <h2>{event.title}</h2>
-                <p>
-                  {event.event_date}
-                  {event.city ? ` · ${event.city}` : ''}
-                  {event.mode === 'online' ? ' · 线上' : ''}
-                </p>
+      {status === 'ready' && items.length > 0 && view === 'calendar' && (
+        <>
+          <section className="calendar-card" aria-label="活动日历">
+            <div className="cal-head">
+              <div className="cal-title">
+                <b>
+                  {calendar.year}年{calendar.month + 1}月
+                </b>
+                <span>{monthEvents.length} 场</span>
               </div>
-              <span className="chip">{event.category === 'official' ? '官方' : '同人'}</span>
-            </a>
-          ))}
+              <div className="cal-head-right">
+                <button type="button" className="cal-today" onClick={goToday}>
+                  今天
+                </button>
+                <button type="button" className="cal-arrow" onClick={() => changeMonth(-1)} aria-label="上个月">
+                  <Icon name="back" size={16} />
+                </button>
+                <button type="button" className="cal-arrow" onClick={() => changeMonth(1)} aria-label="下个月">
+                  <Icon name="chevron" size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="cal-weekdays">
+              {['一', '二', '三', '四', '五', '六', '日'].map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
+            <div className="cal-grid">{cells}</div>
+          </section>
+
+          <section className="day-section" aria-label="当日活动">
+            <div className="day-heading">
+              <h2>{dayHeading}</h2>
+              <span>{selectedEvents.length} 场活动</span>
+            </div>
+            {selectedEvents.length === 0 ? (
+              <div className="day-empty">
+                <strong>这一天没有观测安排</strong>
+                <button type="button" className="secondary-button" onClick={() => setView('timeline')}>
+                  切换到时间轴
+                </button>
+              </div>
+            ) : (
+              <div className="event-list">
+                {selectedEvents.map((event) => (
+                  <EventCard key={event.id} event={event} variant="calendar" today={today} />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {status === 'ready' && items.length > 0 && view === 'timeline' && (
+        <div className="timeline-view">
+          <div className="timeline-summary">
+            <span>共 {timelineEvents.length} 场观测事件</span>
+            <span>由新及旧</span>
+          </div>
+          {timelineEvents.length === 0 ? (
+            <EmptyState icon="calendar" title="这个分类下还没有活动" />
+          ) : (
+            <div className="timeline">
+              {timelineGroups.map((group) => (
+                <section className="timeline-group" key={group.key}>
+                  <header className="timeline-month">
+                    <span>{group.label}</span>
+                    <i />
+                    <span className="count">{group.items.length} 场</span>
+                  </header>
+                  <div className="timeline-list">
+                    {group.items.map((event) => (
+                      <EventCard key={event.id} event={event} variant="timeline" today={today} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
