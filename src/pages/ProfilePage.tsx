@@ -628,8 +628,19 @@ export function ProfilePage() {
             <p>待填写</p>
           </details>
           <details>
-            <summary>隐私与数据</summary>
-            <p>待填写</p>
+            <summary>隐私与授权</summary>
+            <ul className="about-license-list">
+              <li>
+                <a href="/licenses/agpl-3.0.txt" target="_blank" rel="noreferrer">
+                  AGPL-3.0 代码许可
+                </a>
+              </li>
+              <li>
+                <a href="/licenses/cc-by-nc-sa-4.0.txt" target="_blank" rel="noreferrer">
+                  CC BY-NC-SA 4.0 内容许可
+                </a>
+              </li>
+            </ul>
           </details>
         </div>
       </section>
