@@ -606,22 +606,18 @@ export function ProfilePage() {
         <div className="about-list">
           <details>
             <summary>观测站公约</summary>
-            <p>神人榜只记录事件，不评价个人。投稿、评论与表态请遵守同一套社区规范。</p>
+            <p>待填写</p>
           </details>
           <details>
             <summary>隐私与数据</summary>
-            <p>邮箱用于账号登录和验证。公开投稿会显示你的昵称；匿名投稿不会显示观测者编号。</p>
-          </details>
-          <details>
-            <summary>非官方声明</summary>
-            <p>联合观测日志是非官方粉丝项目，与 KAMITSUBAKI STUDIO 及其关联方无关。</p>
+            <p>待填写</p>
           </details>
         </div>
       </section>
 
       <footer className="app-footer">
         <span>开发与运营：神椿市联合观测站</span>
-        <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 无关</span>
+        <span>非官方粉丝项目 · 与 KAMITSUBAKI STUDIO 及 THINKR 无关</span>
         <span>版本 {APP_VERSION}</span>
       </footer>
     </section>
