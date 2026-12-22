@@ -126,10 +126,7 @@ export function EventInteractions({ eventId }: { eventId: string }) {
         `/api/v1/events/${encodeURIComponent(eventId)}/comments`,
         { method: 'POST', body: JSON.stringify({ body: commentBody.trim() }) },
       )
-      update({
-        ...payload,
-        comments: [payload.comment, ...(payload.comments ?? [])],
-      })
+      update(payload)
       setCommentBody('')
     } catch (errorValue) {
       showError(errorValue, '评论没有发布成功，请稍后再试。')
