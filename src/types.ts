@@ -318,10 +318,23 @@ export interface EventSubmissionItem {
 export interface AdminOverviewCounts {
   events: number
   news: number
+  moments: number
   pendingMoments: number
   pendingNews: number
   pendingEvents: number
   users: number
+}
+
+export interface AdminTrafficDay {
+  date: string
+  views: number
+  visitors: number
+}
+
+export interface AdminTraffic {
+  today: { date: string; views: number; visitors: number }
+  days: AdminTrafficDay[]
+  total: { views: number; visitors: number }
 }
 
 export interface AdminUserItem {

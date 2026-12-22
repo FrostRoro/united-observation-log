@@ -58,6 +58,16 @@ function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  useEffect(() => {
+    const path = window.location.hash || '#map'
+    void fetch('/api/v1/traffic/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path }),
+      keepalive: true,
+    }).catch(() => undefined)
+  }, [route])
+
   const selectTab = (next: TabKey) => {
     setRoute({ name: 'tab', tab: next })
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${next}`)

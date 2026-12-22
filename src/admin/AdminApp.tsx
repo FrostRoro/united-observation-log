@@ -12,6 +12,7 @@ import type {
   AdminEventItem,
   AdminNewsItem,
   AdminOverviewCounts,
+  AdminTraffic,
   AdminUserItem,
   EventSubmissionItem,
   MomentSubmissionItem,
@@ -137,13 +138,19 @@ function AdminLogin({
 
 function AdminOverview() {
   const [counts, setCounts] = useState<AdminOverviewCounts | null>(null)
+  const [traffic, setTraffic] = useState<AdminTraffic | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; counts: AdminOverviewCounts }>('/api/v1/admin/overview')
+    apiRequest<{ ok: boolean; counts: AdminOverviewCounts; traffic: AdminTraffic }>(
+      '/api/v1/admin/overview',
+    )
       .then((payload) => {
-        if (!cancelled) setCounts(payload.counts)
+        if (!cancelled) {
+          setCounts(payload.counts)
+          setTraffic(payload.traffic)
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(errorText(errorCode(err)))
@@ -156,24 +163,89 @@ function AdminOverview() {
   if (error) return <p className="admin-message admin-message--error">{error}</p>
   if (!counts) return <p className="admin-message">正在读取…</p>
 
-  const cards: Array<{ label: string; value: number; key: keyof AdminOverviewCounts }> = [
-    { key: 'events', label: '活动', value: counts.events },
-    { key: 'news', label: '资讯', value: counts.news },
-    { key: 'pendingMoments', label: '待审神人榜', value: counts.pendingMoments },
-    { key: 'pendingNews', label: '待审社区动态', value: counts.pendingNews },
-    { key: 'pendingEvents', label: '待审活动', value: counts.pendingEvents },
-    { key: 'users', label: '用户', value: counts.users },
+  const cards = [
+    { key: 'events', label: '活动', total: counts.events, pending: counts.pendingEvents },
+    { key: 'news', label: '资讯', total: counts.news, pending: counts.pendingNews },
+    { key: 'moments', label: '神人榜', total: counts.moments, pending: counts.pendingMoments },
   ]
+  const maxViews = Math.max(1, ...(traffic?.days ?? []).map((day) => day.views))
 
   return (
-    <div className="admin-overview">
-      {cards.map((card) => (
-        <div className="admin-stat" key={card.key}>
-          <span>{card.label}</span>
-          <strong>{card.value}</strong>
+    <>
+      <div className="admin-overview">
+        {cards.map((card) => (
+          <div className="admin-stat" key={card.key}>
+            <span>{card.label}</span>
+            <strong>
+              {card.total}/{card.pending}
+            </strong>
+            <small>待审</small>
+          </div>
+        ))}
+        <div className="admin-stat">
+          <span>用户</span>
+          <strong>{counts.users}</strong>
         </div>
-      ))}
-    </div>
+      </div>
+
+      {traffic && (
+        <section className="admin-traffic" aria-label="访问统计">
+          <div className="admin-section-head">
+            <div>
+              <h2>访问统计</h2>
+              <p>按北京时间统计，今日数据实时更新</p>
+            </div>
+            <span className="admin-traffic-date">{traffic.today.date}</span>
+          </div>
+
+          <div className="admin-traffic-cards">
+            <div className="admin-stat admin-stat--traffic">
+              <span>今日访问量</span>
+              <strong>{traffic.today.views}</strong>
+              <small>页面访问</small>
+            </div>
+            <div className="admin-stat admin-stat--traffic">
+              <span>今日访客</span>
+              <strong>{traffic.today.visitors}</strong>
+              <small>独立访客</small>
+            </div>
+            <div className="admin-stat admin-stat--traffic">
+              <span>累计访问量</span>
+              <strong>{traffic.total.views}</strong>
+              <small>累计访客 {traffic.total.visitors}</small>
+            </div>
+          </div>
+
+          <div className="admin-traffic-chart">
+            <div className="admin-traffic-chart-head">
+              <strong>近 7 日访问量</strong>
+              <span>最高 {maxViews}</span>
+            </div>
+            <div className="admin-traffic-bars">
+              {traffic.days.map((day) => {
+                const height = day.views > 0 ? Math.max(6, (day.views / maxViews) * 100) : 0
+                return (
+                  <div
+                    className="admin-traffic-day"
+                    key={day.date}
+                    title={`${day.date}：${day.views} 次访问，${day.visitors} 位访客`}
+                  >
+                    <span className="admin-traffic-value">{day.views}</span>
+                    <div className="admin-traffic-track">
+                      <span
+                        className="admin-traffic-bar"
+                        style={{ height: `${height}%` }}
+                      />
+                    </div>
+                    <span className="admin-traffic-label">{day.date.slice(5)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+    </>
   )
 }
 
@@ -214,7 +286,9 @@ function EventsSection() {
   const { status, items } = useCollection<AdminEventItem>('/api/v1/admin/events', version)
   const [form, setForm] = useState<EventFormState>(emptyEvent)
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState('')
   const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
 
   const update = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -239,6 +313,26 @@ function EventsSection() {
       setError(errorText(errorCode(err)))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const removeEvent = async (item: AdminEventItem) => {
+    if (deleting) return
+    const confirmed = window.confirm(
+      `确定删除活动「${item.title}」吗？关联的打卡、评分、评论和神人事件也会一并删除，且无法恢复。`,
+    )
+    if (!confirmed) return
+    setDeleting(item.id)
+    setDeleteError('')
+    try {
+      await apiRequest(`/api/v1/admin/events/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+      })
+      setVersion((current) => current + 1)
+    } catch (err) {
+      setDeleteError(errorText(errorCode(err)))
+    } finally {
+      setDeleting('')
     }
   }
 
@@ -357,6 +451,7 @@ function EventsSection() {
 
       <div className="admin-list-block">
         <h2>活动列表</h2>
+        {deleteError && <p className="form-error">{deleteError}</p>}
         {status === 'loading' && <p className="admin-message">正在读取…</p>}
         {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
         {status === 'ready' && items.length === 0 && <p className="admin-message">暂无活动</p>}
@@ -370,8 +465,18 @@ function EventsSection() {
                     {item.event_date} · {item.city || '—'} · {item.category === 'official' ? '官方' : '同人'}
                   </p>
                 </div>
-                <span className="chip">{item.character_tag || '综合'}</span>
-                <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
+                <div className="admin-event-meta">
+                  <span className="chip">{item.character_tag || '综合'}</span>
+                  <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--danger"
+                    onClick={() => void removeEvent(item)}
+                    disabled={deleting === item.id}
+                  >
+                    {deleting === item.id ? '删除中…' : '删除'}
+                  </button>
+                </div>
               </article>
             ))}
           </div>
@@ -1199,9 +1304,9 @@ function UsersSection() {
                   onChange={(event) => updateRole(item.uid, event.target.value as AdminUserItem['role'])}
                   aria-label={`修改 ${item.displayName} 的角色`}
                 >
-                  <option value="user">user</option>
-                  <option value="moderator">moderator</option>
-                  <option value="admin">admin</option>
+                  <option value="user">普通观测者</option>
+                  <option value="moderator">协管员</option>
+                  <option value="admin">管理员</option>
                 </select>
               </article>
             ))}

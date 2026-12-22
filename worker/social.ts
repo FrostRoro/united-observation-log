@@ -9,6 +9,7 @@ import type { Env } from './env'
 import { json, readJson } from './http'
 import { computeDeityScore } from './score'
 import { resolveCharacterTag } from './characters'
+import { shanghaiDate, visitorHash } from './traffic'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
@@ -166,6 +167,25 @@ export async function handleSocialApi(
   url: URL,
 ): Promise<Response | null> {
   const path = url.pathname
+
+  if (path === '/api/v1/traffic/visit') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const payload = await readJson<{ path?: unknown }>(request)
+    const rawPath = typeof payload?.path === 'string' ? payload.path.trim().slice(0, 120) : '#map'
+    const visitPath = rawPath.startsWith('#') || rawPath.startsWith('/') ? rawPath : `#${rawPath}`
+    const now = new Date()
+    const day = shanghaiDate(now)
+    const visitor = await visitorHash(request, day, env)
+    await env.DB.prepare(
+      `INSERT INTO site_traffic (day, visitor_hash, path, views, first_seen, last_seen)
+       VALUES (?, ?, ?, 1, ?, ?)
+       ON CONFLICT(day, visitor_hash, path)
+       DO UPDATE SET views = views + 1, last_seen = excluded.last_seen`,
+    )
+      .bind(day, visitor, visitPath, now.toISOString(), now.toISOString())
+      .run()
+    return json({ ok: true }, { status: 201 })
+  }
 
   const hallActionMatch = path.match(/^\/api\/v1\/hall\/([^/]+)\/(rating|reactions|comments)$/)
   if (hallActionMatch) {

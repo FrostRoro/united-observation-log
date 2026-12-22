@@ -27,6 +27,7 @@ import type { Env } from './env'
 import { json, readJson } from './http'
 import { computeDeityScore } from './score'
 import { handleSocialApi } from './social'
+import { recentShanghaiDates, shanghaiDate } from './traffic'
 import { uidFromIndex } from './uid'
 import { verificationPage } from './verify-page'
 
@@ -355,6 +356,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       `SELECT
          (SELECT COUNT(*) FROM events) AS events,
          (SELECT COUNT(*) FROM news_posts) AS news,
+         (SELECT COUNT(*) FROM moment_entries WHERE status = 'published') AS moments,
          (SELECT COUNT(*) FROM moment_submissions WHERE status = 'pending') AS pendingMoments,
          (SELECT COUNT(*) FROM news_submissions WHERE status = 'pending') AS pendingNews,
          (SELECT COUNT(*) FROM event_submissions WHERE status = 'pending') AS pendingEvents,
@@ -362,20 +364,61 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
     ).first<{
       events: number
       news: number
+      moments: number
       pendingMoments: number
       pendingNews: number
       pendingEvents: number
       users: number
     }>()
+    const trafficDays = recentShanghaiDates(7)
+    const trafficResult = await env.DB.prepare(
+      `SELECT day, SUM(views) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+         FROM site_traffic
+        WHERE day >= ?
+        GROUP BY day
+        ORDER BY day ASC`,
+    )
+      .bind(trafficDays[0])
+      .all<{ day: string; views: number; visitors: number }>()
+    const todayTraffic = await env.DB.prepare(
+      `SELECT COALESCE(SUM(views), 0) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+         FROM site_traffic
+        WHERE day = ?`,
+    )
+      .bind(shanghaiDate())
+      .first<{ views: number; visitors: number }>()
+    const totalTraffic = await env.DB.prepare(
+      `SELECT COALESCE(SUM(views), 0) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+         FROM site_traffic`,
+    ).first<{ views: number; visitors: number }>()
+    const trafficByDay = new Map((trafficResult.results ?? []).map((row) => [row.day, row]))
+    const days = trafficDays.map((day) => ({
+      date: day,
+      views: trafficByDay.get(day)?.views ?? 0,
+      visitors: trafficByDay.get(day)?.visitors ?? 0,
+    }))
     return json({
       ok: true,
       counts: counts ?? {
         events: 0,
         news: 0,
+        moments: 0,
         pendingMoments: 0,
         pendingNews: 0,
         pendingEvents: 0,
         users: 0,
+      },
+      traffic: {
+        today: {
+          date: shanghaiDate(),
+          views: todayTraffic?.views ?? 0,
+          visitors: todayTraffic?.visitors ?? 0,
+        },
+        days,
+        total: {
+          views: totalTraffic?.views ?? 0,
+          visitors: totalTraffic?.visitors ?? 0,
+        },
       },
     })
   }
@@ -454,6 +497,39 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       return json({ ok: true, item }, { status: 201 })
     }
     return methodNotAllowed()
+  }
+
+  const adminEventMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)$/)
+  if (adminEventMatch) {
+    if (request.method !== 'DELETE') return methodNotAllowed()
+    const eventId = decodeURIComponent(adminEventMatch[1])
+    const event = await env.DB.prepare('SELECT id FROM events WHERE id = ?')
+      .bind(eventId)
+      .first<{ id: string }>()
+    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    await env.DB.batch([
+      env.DB.prepare(
+        'DELETE FROM comments WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
+      ).bind(eventId),
+      env.DB.prepare(
+        'DELETE FROM ratings WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
+      ).bind(eventId),
+      env.DB.prepare(
+        'DELETE FROM emoji_reactions WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
+      ).bind(eventId),
+      env.DB.prepare(
+        'DELETE FROM moment_protagonists WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
+      ).bind(eventId),
+      env.DB.prepare('DELETE FROM moment_entries WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM event_locations WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM event_checkins WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM event_comments WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM event_ratings WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM event_emoji_reactions WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM moment_submissions WHERE event_id = ?').bind(eventId),
+      env.DB.prepare('DELETE FROM events WHERE id = ?').bind(eventId),
+    ])
+    return json({ ok: true })
   }
 
   const eventLocationsMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)\/locations$/)
