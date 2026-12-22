@@ -674,6 +674,9 @@ function EventLocationsManager({ events }: { events: AdminEventItem[] }) {
                     })
                   }}
                 />
+                <p className="edit-location-hint">
+                  由于系统限制，部分具体场所可能无法搜索，建议获取周边地标性建筑（如地铁站、景点、机关单位等）的位置。
+                </p>
               </div>
             </div>
           ))}
