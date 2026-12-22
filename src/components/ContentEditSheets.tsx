@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
+import { PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem, NewsDetail } from '../types'
 
@@ -95,6 +96,12 @@ export function EventEditSheet({
   const [endTime, setEndTime] = useState(event.end_time)
   const [city, setCity] = useState(event.city ?? '')
   const [venue, setVenue] = useState(event.venue ?? '')
+  const [lat, setLat] = useState(
+    typeof event.lat === 'number' && Number.isFinite(event.lat) ? String(event.lat) : '',
+  )
+  const [lng, setLng] = useState(
+    typeof event.lng === 'number' && Number.isFinite(event.lng) ? String(event.lng) : '',
+  )
   const [host, setHost] = useState(event.host)
   const [description, setDescription] = useState(event.description ?? '')
   const [characters, setCharacters] = useState<string[]>(
@@ -119,6 +126,8 @@ export function EventEditSheet({
           endTime,
           city,
           venue,
+          lat: lat.trim() === '' ? undefined : Number(lat),
+          lng: lng.trim() === '' ? undefined : Number(lng),
           host,
           description,
           characters,
@@ -168,6 +177,17 @@ export function EventEditSheet({
           <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
         </label>
       </div>
+      <div className="edit-location-search">
+        <PlaceSearch
+          placeholder="搜索地点，自动填入场地和经纬度"
+          onSelect={(place) => {
+            setVenue(place.name)
+            setLat(String(place.lat))
+            setLng(String(place.lng))
+          }}
+        />
+        <p className="edit-location-hint">搜索结果会自动填入场地、纬度和经度；城市可继续手动修改。</p>
+      </div>
       <div className="edit-field-row">
         <label className="field">
           <span>城市</span>
@@ -176,6 +196,26 @@ export function EventEditSheet({
         <label className="field">
           <span>场地</span>
           <input value={venue} onChange={(e) => setVenue(e.target.value)} />
+        </label>
+      </div>
+      <div className="edit-field-row">
+        <label className="field">
+          <span>纬度</span>
+          <input
+            value={lat}
+            onChange={(e) => setLat(e.target.value)}
+            inputMode="decimal"
+            placeholder="31.1854"
+          />
+        </label>
+        <label className="field">
+          <span>经度</span>
+          <input
+            value={lng}
+            onChange={(e) => setLng(e.target.value)}
+            inputMode="decimal"
+            placeholder="121.4628"
+          />
         </label>
       </div>
       <label className="field">

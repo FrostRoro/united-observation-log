@@ -134,11 +134,25 @@ export async function handleContentApi(
     ) {
       return invalidInput()
     }
+    let lat = typeof event.lat === 'number' && Number.isFinite(event.lat) ? event.lat : null
+    let lng = typeof event.lng === 'number' && Number.isFinite(event.lng) ? event.lng : null
+    if (body.lat !== undefined || body.lng !== undefined) {
+      if (
+        typeof body.lat !== 'number' ||
+        typeof body.lng !== 'number' ||
+        !Number.isFinite(body.lat) ||
+        !Number.isFinite(body.lng)
+      ) {
+        return invalidInput()
+      }
+      lat = body.lat
+      lng = body.lng
+    }
     const now = new Date().toISOString()
     await env.DB.prepare(
       `UPDATE events
           SET title = ?, description = ?, category = ?, mode = ?, city = ?, venue = ?,
-              event_date = ?, start_time = ?, end_time = ?, host = ?,
+              lat = ?, lng = ?, event_date = ?, start_time = ?, end_time = ?, host = ?,
               character_tag = ?, updated_at = ?
         WHERE id = ?`,
     )
@@ -151,6 +165,8 @@ export async function handleContentApi(
         mode,
         body.city !== undefined ? cleanText(body.city, 60) || null : event.city ?? null,
         body.venue !== undefined ? cleanText(body.venue, 120) || null : event.venue ?? null,
+        lat,
+        lng,
         eventDate,
         startTime,
         endTime,
@@ -160,6 +176,40 @@ export async function handleContentApi(
         eventId,
       )
       .run()
+    if (lat !== null && lng !== null) {
+      const primary = await env.DB.prepare(
+        'SELECT id FROM event_locations WHERE event_id = ? AND is_primary = 1 ORDER BY sort_order ASC LIMIT 1',
+      )
+        .bind(eventId)
+        .first<{ id: string }>()
+      if (primary) {
+        await env.DB.prepare(
+          'UPDATE event_locations SET name = ?, lat = ?, lng = ? WHERE id = ?',
+        )
+          .bind(
+            body.venue !== undefined ? cleanText(body.venue, 120) || '活动地点' : String(event.venue ?? '活动地点'),
+            lat,
+            lng,
+            primary.id,
+          )
+          .run()
+      } else {
+        await env.DB.prepare(
+          `INSERT INTO event_locations
+             (id, event_id, name, lat, lng, sort_order, is_primary, created_at)
+           VALUES (?, ?, ?, ?, ?, 0, 1, ?)`,
+        )
+          .bind(
+            `loc-${eventId}`,
+            eventId,
+            body.venue !== undefined ? cleanText(body.venue, 120) || '活动地点' : String(event.venue ?? '活动地点'),
+            lat,
+            lng,
+            now,
+          )
+          .run()
+      }
+    }
     const item = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(eventId).first()
     return json({ ok: true, item })
   }

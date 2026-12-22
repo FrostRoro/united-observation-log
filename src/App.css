@@ -4597,6 +4597,19 @@
   gap: 12px;
 }
 
+.edit-location-search {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.edit-location-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 @media (max-width: 560px) {
   .edit-field-row {
     grid-template-columns: 1fr;
