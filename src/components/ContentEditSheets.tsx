@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
-import { PlaceSearch } from './PlaceSearch'
+import { PLACE_SEARCH_HINT, PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem, NewsDetail } from '../types'
 
@@ -186,8 +186,8 @@ export function EventEditSheet({
             setLng(String(place.lng))
           }}
         />
-        <p className="edit-location-hint">
-          由于系统限制，部分具体场所可能无法搜索，建议获取周边地标性建筑（如地铁站、景点、机关单位等）的位置。搜索结果会自动填入场地和经纬度，城市可继续手动修改。
+        <p className="place-search-hint">
+          {PLACE_SEARCH_HINT}搜索结果会自动填入场地和经纬度，城市可继续手动修改。
         </p>
       </div>
       <div className="edit-field-row">

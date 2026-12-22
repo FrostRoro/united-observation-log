@@ -5,6 +5,9 @@ const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
 const TIANDITU_SK = '47fbb0dd56d18ff31acd39c3b37d43dd'
 const TIANDITU_BOUND = '73.66,3.83,135.08,53.56'
 
+export const PLACE_SEARCH_HINT =
+  '由于系统限制，部分具体场所可能无法搜索，建议获取周边地标性建筑（如地铁站、景点、机关单位等）的位置。'
+
 export interface PlaceResult {
   name: string
   address: string

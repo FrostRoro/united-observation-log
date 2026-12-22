@@ -3,7 +3,7 @@ import '../App.css'
 import './admin.css'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { Icon } from '../components/Icon'
-import { PlaceSearch } from '../components/PlaceSearch'
+import { PLACE_SEARCH_HINT, PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
 import { APP_VERSION } from '../lib/version'
 import { useCollection } from '../lib/useCollection'
@@ -674,9 +674,7 @@ function EventLocationsManager({ events }: { events: AdminEventItem[] }) {
                     })
                   }}
                 />
-                <p className="edit-location-hint">
-                  由于系统限制，部分具体场所可能无法搜索，建议获取周边地标性建筑（如地铁站、景点、机关单位等）的位置。
-                </p>
+                <p className="place-search-hint">{PLACE_SEARCH_HINT}</p>
               </div>
             </div>
           ))}

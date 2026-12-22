@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
-import { PlaceSearch } from './PlaceSearch'
+import { PLACE_SEARCH_HINT, PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem } from '../types'
 
@@ -759,6 +759,7 @@ export function EventSubmitSheet({
             setLng(String(place.lng))
           }}
         />
+        <p className="place-search-hint">{PLACE_SEARCH_HINT}</p>
       </div>
       <div className="form-grid-two">
         <label className="field">

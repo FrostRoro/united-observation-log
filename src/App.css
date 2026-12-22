@@ -931,7 +931,28 @@
 
 .place-search-row input {
   flex: 1;
+  width: 100%;
   min-width: 0;
+  padding: 12px 13px;
+  color: var(--text);
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  outline: none;
+  background: var(--input-bg);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.place-search-row input::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
+}
+
+.place-search-row input:focus {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--chip-bg);
 }
 
 .place-search-button {
@@ -4603,7 +4624,7 @@
   gap: 7px;
 }
 
-.edit-location-hint {
+.place-search-hint {
   margin: 0;
   color: var(--muted);
   font-size: 10px;
