@@ -4,33 +4,12 @@ import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { EventSubmitSheet } from '../components/SubmissionSheet'
-import { onlineEvents } from '../data/onlineEvents'
 import { useCollection } from '../lib/useCollection'
 import type { EventItem } from '../types'
 
 type FilterKey = 'all' | 'official' | 'fan' | 'online' | 'offline'
 type ActivityView = 'calendar' | 'timeline'
-type ActivityEvent = EventItem & { href?: string }
-
-const onlineEventItems: ActivityEvent[] = onlineEvents.map((event) => ({
-  id: event.id,
-  title: event.title,
-  description: '',
-  category: 'official',
-  mode: 'online',
-  city: null,
-  venue: event.venue,
-  lat: null,
-  lng: null,
-  event_date: event.date,
-  start_time: event.startTime,
-  end_time: event.endTime,
-  timezone: 'CST',
-  host: '神椿市联合观测站',
-  attendees: 0,
-  character_tag: '综合',
-  href: '#online',
-}))
+type ActivityEvent = EventItem
 
 const filters: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: '全部' },
@@ -83,7 +62,7 @@ function EventCard({
   return (
     <a
       className={`event-card event-card--${variant}`}
-      href={event.href ?? `#event/${encodeURIComponent(event.id)}`}
+      href={`#event/${encodeURIComponent(event.id)}`}
     >
       <span className="event-side">
         <span className="event-side-big">
@@ -135,7 +114,7 @@ export function ActivitiesPage() {
     selectedDate: today,
   }))
 
-  const allEvents: ActivityEvent[] = [...items, ...onlineEventItems]
+  const allEvents: ActivityEvent[] = items
   const characterMatched = allEvents.filter(
     (event) =>
       characterFilter === 'all' || (event.character_tag || '综合') === characterFilter,

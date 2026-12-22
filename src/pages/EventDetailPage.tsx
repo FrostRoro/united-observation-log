@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { EventInteractions } from '../components/EventInteractions'
 import { EventMiniMap } from '../components/EventMiniMap'
 import { Icon } from '../components/Icon'
 import { NavigationSheet } from '../components/NavigationSheet'
@@ -374,6 +375,8 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
               {notice}
             </p>
           )}
+
+          <EventInteractions eventId={eventId} />
         </>
       )}
 

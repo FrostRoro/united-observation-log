@@ -72,6 +72,18 @@ export interface NewsDetail extends NewsItem {
   body: string
 }
 
+export interface EventInteractionData {
+  comments: MomentComment[]
+  ratingCount: number
+  ratingAverage: number | null
+  myRating: number | null
+  emojiCounts: Record<string, number>
+  myEmojis: string[]
+  emojiOptions: string[]
+  reactionCount: number
+  viewer?: Viewer | null
+}
+
 export interface MomentComment {
   id: string
   body: string

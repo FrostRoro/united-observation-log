@@ -1,5 +1,7 @@
 export const DEFAULT_EMOJIS = ['🍼', '㊗️', '🤣', '❓', '❤️']
 
+export const EVENT_EMOJIS = ['❤️', '👍', '🤔', '😭', '😐']
+
 export const EMOJI_OPTIONS = [
   ...DEFAULT_EMOJIS,
   '😂',
@@ -32,6 +34,10 @@ export const EMOJI_OPTIONS = [
 
 export function isAllowedEmoji(value: unknown): value is string {
   return typeof value === 'string' && EMOJI_OPTIONS.includes(value)
+}
+
+export function isAllowedEventEmoji(value: unknown): value is string {
+  return typeof value === 'string' && EVENT_EMOJIS.includes(value)
 }
 
 export function pickTopEmojis(counts: Record<string, number>): string[] {

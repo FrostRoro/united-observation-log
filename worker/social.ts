@@ -1,5 +1,10 @@
 import { getSessionUser } from './auth'
-import { isAllowedEmoji, pickTopEmojis } from './emojis'
+import {
+  EVENT_EMOJIS,
+  isAllowedEmoji,
+  isAllowedEventEmoji,
+  pickTopEmojis,
+} from './emojis'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { computeDeityScore } from './score'
@@ -100,6 +105,58 @@ async function emojiSummary(env: Env, entryId: string, userId: string) {
     emojiCounts,
     topEmojis: pickTopEmojis(emojiCounts),
     myEmojis: (myResult.results ?? []).map((row) => row.emoji),
+  }
+}
+
+async function eventInteractions(env: Env, eventId: string, userId: string | null) {
+  const [commentsResult, ratingAggregate, emojiResult, myEmojiResult, myRating] = await Promise.all([
+    env.DB.prepare(
+      `SELECT c.id, c.body, c.created_at AS createdAt,
+              COALESCE(u.display_name, '观测者') AS userName,
+              COALESCE(u.id, c.user_id) AS userUid
+         FROM event_comments c
+         LEFT JOIN users u ON u.id = c.user_id
+        WHERE c.event_id = ? AND c.status = 'published'
+        ORDER BY c.created_at DESC, c.id DESC`,
+    )
+      .bind(eventId)
+      .all(),
+    env.DB.prepare(
+      'SELECT COUNT(*) AS count, AVG(stars) AS average FROM event_ratings WHERE event_id = ?',
+    )
+      .bind(eventId)
+      .first<{ count: number; average: number | null }>(),
+    env.DB.prepare(
+      'SELECT emoji, COUNT(*) AS count FROM event_emoji_reactions WHERE event_id = ? GROUP BY emoji',
+    )
+      .bind(eventId)
+      .all<{ emoji: string; count: number }>(),
+    userId
+      ? env.DB.prepare(
+          'SELECT emoji FROM event_emoji_reactions WHERE event_id = ? AND user_id = ?',
+        )
+          .bind(eventId, userId)
+          .all<{ emoji: string }>()
+      : Promise.resolve({ results: [] as Array<{ emoji: string }> }),
+    userId
+      ? env.DB.prepare('SELECT stars FROM event_ratings WHERE event_id = ? AND user_id = ?')
+          .bind(eventId, userId)
+          .first<{ stars: number }>()
+      : Promise.resolve(null),
+  ])
+  const emojiCounts: Record<string, number> = {}
+  for (const row of emojiResult.results ?? []) {
+    emojiCounts[row.emoji] = row.count
+  }
+  return {
+    comments: commentsResult.results ?? [],
+    ratingCount: ratingAggregate?.count ?? 0,
+    ratingAverage: ratingAggregate?.average ?? null,
+    myRating: myRating?.stars ?? null,
+    emojiCounts,
+    myEmojis: (myEmojiResult.results ?? []).map((row) => row.emoji),
+    emojiOptions: [...EVENT_EMOJIS],
+    reactionCount: Object.values(emojiCounts).reduce((sum, count) => sum + count, 0),
   }
 }
 
@@ -234,6 +291,105 @@ export async function handleSocialApi(
         name: row.name || row.displayName || '观测者',
       })),
     })
+  }
+
+  const eventInteractionMatch = path.match(
+    /^\/api\/v1\/events\/([^/]+)\/(interactions|rating|reactions|comments)$/,
+  )
+  if (eventInteractionMatch) {
+    const eventId = decodeURIComponent(eventInteractionMatch[1])
+    const action = eventInteractionMatch[2]
+    const event = await env.DB.prepare('SELECT id FROM events WHERE id = ? AND published = 1')
+      .bind(eventId)
+      .first<{ id: string }>()
+    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
+
+    if (action === 'interactions') {
+      if (request.method !== 'GET') return methodNotAllowed()
+      const viewer = await getSessionUser(request, env)
+      return json({
+        ok: true,
+        ...(await eventInteractions(env, eventId, viewer?.id ?? null)),
+        viewer: viewer
+          ? { id: viewer.id, uid: `#${viewer.id}`, displayName: viewer.display_name }
+          : null,
+      })
+    }
+
+    if (request.method !== 'POST') return methodNotAllowed()
+    const user = await getSessionUser(request, env)
+    if (!user) return unauthorized()
+    const payload = await readJson<{
+      stars?: unknown
+      emoji?: unknown
+      body?: unknown
+    }>(request)
+
+    if (action === 'rating') {
+      const stars = payload?.stars
+      if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 5) {
+        return invalidInput()
+      }
+      const now = new Date().toISOString()
+      await env.DB.prepare(
+        `INSERT INTO event_ratings (event_id, user_id, stars, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(event_id, user_id) DO UPDATE SET stars = excluded.stars, updated_at = excluded.updated_at`,
+      )
+        .bind(eventId, user.id, stars, now, now)
+        .run()
+      return json({ ok: true, ...(await eventInteractions(env, eventId, user.id)) })
+    }
+
+    if (action === 'reactions') {
+      const emoji = payload?.emoji
+      if (!isAllowedEventEmoji(emoji)) return invalidInput()
+      const existing = await env.DB.prepare(
+        'SELECT 1 AS present FROM event_emoji_reactions WHERE event_id = ? AND user_id = ? AND emoji = ?',
+      )
+        .bind(eventId, user.id, emoji)
+        .first<{ present: number }>()
+      if (existing) {
+        await env.DB.prepare(
+          'DELETE FROM event_emoji_reactions WHERE event_id = ? AND user_id = ? AND emoji = ?',
+        )
+          .bind(eventId, user.id, emoji)
+          .run()
+      } else {
+        await env.DB.prepare(
+          `INSERT INTO event_emoji_reactions (event_id, user_id, emoji, created_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+          .bind(eventId, user.id, emoji, new Date().toISOString())
+          .run()
+      }
+      return json({ ok: true, ...(await eventInteractions(env, eventId, user.id)) })
+    }
+
+    const body = clean(payload?.body, 500)
+    if (body.length < 1) return invalidInput()
+    const now = new Date().toISOString()
+    const id = crypto.randomUUID()
+    await env.DB.prepare(
+      `INSERT INTO event_comments (id, event_id, user_id, body, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'published', ?, ?)`,
+    )
+      .bind(id, eventId, user.id, body, now, now)
+      .run()
+    return json(
+      {
+        ok: true,
+        comment: {
+          id,
+          body,
+          createdAt: now,
+          userName: user.display_name,
+          userUid: `#${user.id}`,
+        },
+        ...(await eventInteractions(env, eventId, user.id)),
+      },
+      { status: 201 },
+    )
   }
 
   const checkinMatch = path.match(/^\/api\/v1\/events\/([^/]+)\/checkin$/)
@@ -575,8 +731,20 @@ export async function handleSocialApi(
     const user = await getSessionUser(request, env)
     if (!user) return unauthorized()
     const [ratings, comments, moments, news, events, checkins] = await Promise.all([
-      env.DB.prepare('SELECT COUNT(*) AS count FROM ratings WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
-      env.DB.prepare("SELECT COUNT(*) AS count FROM comments WHERE user_id = ? AND status = 'published'").bind(user.id).first<{ count: number }>(),
+      env.DB.prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM ratings WHERE user_id = ?) +
+           (SELECT COUNT(*) FROM event_ratings WHERE user_id = ?) AS count`,
+      )
+        .bind(user.id, user.id)
+        .first<{ count: number }>(),
+      env.DB.prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM comments WHERE user_id = ? AND status = 'published') +
+           (SELECT COUNT(*) FROM event_comments WHERE user_id = ? AND status = 'published') AS count`,
+      )
+        .bind(user.id, user.id)
+        .first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM moment_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM news_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS count FROM event_submissions WHERE user_id = ?').bind(user.id).first<{ count: number }>(),
