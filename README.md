@@ -6,7 +6,7 @@
 
 > 非官方粉丝项目，与 KAMITSUBAKI STUDIO 及 THINKR 无关。项目中的活动、用户、评论、评分与资讯均为演示或用户生成内容，正式上线前需完成内容审核与合规确认。
 
-> 当前正式版本：**V0.1-1222**（2026-12-22），项目的第一个正式版本。
+> 当前正式版本：**V0.1-0011**（2026-12-22）。首个正式版本为 V0.1-1222，当前版本包含多神人、事件认领、角色标签、活动打卡、线上活动详情、活动评分与评论等更新。
 
 ## 当前状态
 
@@ -40,7 +40,7 @@
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
 - 独立管理后台：概览、活动录入、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿）、用户列表；
 - Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
-- staging / production 两套 D1 数据库；production 为正式版本 V0.1-1222，staging 包含待确认的后续改动；
+- staging / production 两套 D1 数据库；production 为当前正式版本 V0.1-0011，staging 与其保持同步；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布。
 
@@ -76,7 +76,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 为正式版本 V0.1-1222（提交 `a09b3ce`），D1 已应用 `0001`–`0007` 迁移；staging 当前包含多神人、事件认领、角色标签与筛选、活动打卡、线上活动详情、活动评分评论等后续改动，D1 已应用 `0001`–`0011` 迁移，待确认后再同步 production。production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
+当前部署状态：production 与 staging 均为 V0.1-0011，D1 均已应用 `0001`–`0011` 迁移；production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
 
 ## 技术栈
 
