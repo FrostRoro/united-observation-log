@@ -168,7 +168,8 @@ function AdminOverview() {
     { key: 'news', label: '资讯', total: counts.news, pending: counts.pendingNews },
     { key: 'moments', label: '神人榜', total: counts.moments, pending: counts.pendingMoments },
   ]
-  const maxViews = Math.max(1, ...(traffic?.days ?? []).map((day) => day.views))
+  const peakViews = Math.max(0, ...(traffic?.days ?? []).map((day) => day.views))
+  const maxViews = Math.max(1, peakViews)
 
   return (
     <>
@@ -219,7 +220,7 @@ function AdminOverview() {
           <div className="admin-traffic-chart">
             <div className="admin-traffic-chart-head">
               <strong>近 7 日访问量</strong>
-              <span>最高 {maxViews}</span>
+              <span>最高 {peakViews}</span>
             </div>
             <div className="admin-traffic-bars">
               {traffic.days.map((day) => {

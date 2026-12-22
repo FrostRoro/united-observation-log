@@ -38,15 +38,16 @@
 - 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
 - 注册后发送一次性邮箱验证邮件，个人页显示验证状态并支持重新发送；
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
-- 独立管理后台：概览、活动录入、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿）、用户列表；
+- 独立管理后台：概览、活动录入与删除、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿）、用户列表；后台主区域可滚动，用户角色以中文显示；
+- 概览按“总数/待审数”展示活动、资讯和神人榜（总数不计待审），并展示今日访问量、今日访客、累计访问量及近 7 日访问量；
 - Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
-- staging / production 两套 D1 数据库；production 为当前正式版本 V0.1-0011，staging 与其保持同步；
+- staging / production 两套 D1 数据库；production 为当前正式版本 V0.1-0011，staging 包含管理后台优化与流量统计，待确认后同步；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布。
 
 staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.unitedobs.com`；生产：`https://log.unitedobs.com`，后台 `https://admin.unitedobs.com`。`workers.dev` 在中国大陆网络下可能无法访问，验收请使用自定义域名。
 
-尚未接入：打卡、微信与 QQ 登录绑定、完整的评论管理能力。打卡按当前产品决定暂不实现；微信 / QQ 登录绑定按原规划后续接入。
+尚未接入：微信与 QQ 登录绑定、完整的评论管理能力；开场动画仍保留在 `preview/` 中，未接入网站。
 
 ## 账号与权限
 
@@ -55,7 +56,7 @@ staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.united
 - 其他渠道：`login_identities` 表与 `GET /api/v1/auth/providers` 已预留；`POST /api/v1/auth/bind/:provider` 当前返回 `provider_not_configured`，供后续接入微信、QQ 等。
 - UID 规则：`#0000`–`#9999` 先使用纯数字；之后从第一位开始使用字母，顺序为 `#A000`–`#A999` … `#Z999`，然后 `#AA00`– …，直至 `#ZZZZ`。
 - 默认昵称为 `联合观测者#UID`。注册页可直接设置昵称，注册与“我的”页面修改昵称均限制为最长 10 个字符；头像地址与昵称都可在“我的”页面修改。
-- 首个注册账号自动成为管理员；之后注册的账号为普通用户。管理员可在后台“用户”页修改账号角色（`user` / `moderator` / `admin`）。
+- 首个注册账号自动成为管理员；之后注册的账号为普通用户。管理员可在后台“用户”页修改账号角色，界面显示为“普通观测者 / 协管员 / 管理员”（存储值仍为 `user` / `moderator` / `admin`）。
 
 ## D1 数据库
 
@@ -76,7 +77,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 与 staging 均为 V0.1-0011，D1 均已应用 `0001`–`0011` 迁移；production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
+当前部署状态：production 与 staging 均为 V0.1-0011；production D1 已应用 `0001`–`0011` 迁移，staging D1 已应用 `0001`–`0012` 迁移，staging 包含管理后台优化与流量统计，待确认后同步 production。production 用户仍为 `#0000`，UID 继续从 `#0001` 开始分配。
 
 ## 技术栈
 
@@ -179,15 +180,15 @@ united-observation-log/
 - 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
 - 详情页路线从用户当前位置出发，按最近邻顺序连接全部点位；未授权或无法获取定位时从主位置出发。小地图右下角“导航到这里”指向路线第 1 站，可选择高德、百度、腾讯或苹果地图打开；
 - 活动详情页包含天地图小地图，标出活动所在位置；
-- 管理后台：`GET /api/v1/admin/overview`、`GET/POST /api/v1/admin/events`、`GET/PUT /api/v1/admin/events/:id/locations`、`GET/PUT /api/v1/admin/events/:id/group`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`（`kind` 为 `moment` / `news` / `event`）、`GET /api/v1/admin/users`；
+- 管理后台：`GET /api/v1/admin/overview`（含 `counts` 与 `traffic`）、`GET/POST /api/v1/admin/events`、`DELETE /api/v1/admin/events/:id`（同时清理该活动关联的打卡、活动互动、神人事件及审核记录）、`GET/PUT /api/v1/admin/events/:id/locations`、`GET/PUT /api/v1/admin/events/:id/group`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`（`kind` 为 `moment` / `news` / `event`）、`GET /api/v1/admin/users`；
+- 流量统计：公开页面每次切换路由向 `POST /api/v1/traffic/visit` 上报路径；服务端仅保存按天聚合的访问次数与不可逆访客哈希（IP + User-Agent + 日期 + 站点盐值的 SHA-256），不保存原始 IP；
 - 管理接口要求登录账号角色为 `admin` 或 `moderator`；`GET /api/v1/admin/users` 只允许 `admin`；
-- 后续模块：打卡、通知与更多审核能力；
 - 新增功能优先新增模块和接口，不扰动已有接口契约。
 
 ## 后续计划
 
 1. 接入微信 / QQ 等渠道登录绑定；
-2. 打卡（按当前产品决定暂不实现）、通知与更多审核能力；
+2. 通知与更多审核能力；
 3. 完善评论管理能力；
 4. 真机测速和上线前检查；
 5. 把 `www.unitedobs.com` / 裸域名交给后续的社群主站。
