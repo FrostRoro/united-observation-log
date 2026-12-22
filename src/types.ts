@@ -160,6 +160,7 @@ export interface MomentDetail extends HallSummary {
   myEmojis?: string[]
   emojiOptions?: string[]
   defaultEmojis?: string[]
+  canManage?: boolean
 }
 
 export interface MyMomentSubmission {

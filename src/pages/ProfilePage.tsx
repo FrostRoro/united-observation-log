@@ -91,6 +91,25 @@ export function ProfilePage() {
   }, [editOpen])
 
   useEffect(() => {
+    const refreshProfile = () => {
+      if (document.visibilityState !== 'visible') return
+      apiRequest<{ ok: boolean; user: User }>('/api/v1/me')
+        .then((payload) => {
+          setUser(payload.user)
+          setDisplayName(payload.user.displayName)
+          setAvatarUrl(payload.user.avatarUrl ?? '')
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener('focus', refreshProfile)
+    document.addEventListener('visibilitychange', refreshProfile)
+    return () => {
+      window.removeEventListener('focus', refreshProfile)
+      document.removeEventListener('visibilitychange', refreshProfile)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!user) return
     let cancelled = false
     Promise.all([

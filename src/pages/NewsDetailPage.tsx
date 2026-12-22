@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NewsEditSheet } from '../components/ContentEditSheets'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { ApiError, apiRequest } from '../lib/api'
@@ -6,18 +7,28 @@ import type { NewsDetail } from '../types'
 
 type NewsState =
   | { status: 'loading' }
-  | { status: 'ready'; item: NewsDetail }
+  | { status: 'ready'; item: NewsDetail; canManage: boolean }
   | { status: 'not_found' }
   | { status: 'error' }
 
 export function NewsDetailPage({ newsId }: { newsId: string }) {
   const [state, setState] = useState<NewsState>({ status: 'loading' })
+  const [editOpen, setEditOpen] = useState(false)
+  const [manageError, setManageError] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{ ok: boolean; item: NewsDetail }>(`/api/v1/news/${encodeURIComponent(newsId)}`)
+    apiRequest<{ ok: boolean; item: NewsDetail; canManage?: boolean }>(
+      `/api/v1/news/${encodeURIComponent(newsId)}`,
+    )
       .then((payload) => {
-        if (!cancelled) setState({ status: 'ready', item: payload.item })
+        if (!cancelled) {
+          setState({
+            status: 'ready',
+            item: payload.item,
+            canManage: Boolean(payload.canManage),
+          })
+        }
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -37,12 +48,51 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
     else window.location.hash = '#news'
   }
 
+  const removeNews = async () => {
+    if (state.status !== 'ready') return
+    if (!window.confirm(`确定删除资讯「${state.item.title}」吗？删除后无法恢复。`)) return
+    setManageError('')
+    try {
+      await apiRequest(`/api/v1/news/${encodeURIComponent(newsId)}`, { method: 'DELETE' })
+      window.location.hash = '#news'
+    } catch (error) {
+      setManageError(
+        error instanceof ApiError && error.status === 403
+          ? '你没有权限删除这条资讯。'
+          : '删除没有成功，请稍后再试。',
+      )
+    }
+  }
+
   return (
     <section className="page news-detail-page">
-      <button type="button" className="detail-back" onClick={goBack}>
-        <Icon name="back" size={18} />
-        返回
-      </button>
+      <div className="detail-topbar">
+        <button type="button" className="detail-back" onClick={goBack}>
+          <Icon name="back" size={18} />
+          返回
+        </button>
+        {state.status === 'ready' && state.canManage && (
+          <div className="detail-manage-actions">
+            <button type="button" className="secondary-button" onClick={() => setEditOpen(true)}>
+              <Icon name="edit" size={15} />
+              修改
+            </button>
+            <button
+              type="button"
+              className="secondary-button detail-delete"
+              onClick={() => void removeNews()}
+            >
+              <Icon name="trash" size={15} />
+              删除
+            </button>
+          </div>
+        )}
+      </div>
+      {manageError && (
+        <p className="form-error detail-manage-error" role="alert">
+          {manageError}
+        </p>
+      )}
 
       {state.status === 'loading' && <p className="loading-line">正在读取…</p>}
       {state.status === 'not_found' && <EmptyState icon="news" title="资讯不存在" />}
@@ -62,6 +112,14 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
           </div>
           <p className="news-article-body">{state.item.body || state.item.excerpt}</p>
         </article>
+      )}
+
+      {state.status === 'ready' && editOpen && (
+        <NewsEditSheet
+          news={state.item}
+          onClose={() => setEditOpen(false)}
+          onSaved={() => window.location.reload()}
+        />
       )}
     </section>
   )

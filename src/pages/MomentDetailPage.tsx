@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { MomentEditSheet } from '../components/ContentEditSheets'
 import { EmojiBar, type EmojiBarUpdate } from '../components/EmojiBar'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
@@ -20,6 +21,8 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
   const [commentBody, setCommentBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [manageError, setManageError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -38,6 +41,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
       commentCount?: number
       emojiOptions?: string[]
       defaultEmojis?: string[]
+      canManage?: boolean
     }>(`/api/v1/hall/${encodeURIComponent(momentId)}`)
       .then((payload) => {
         if (cancelled) return
@@ -57,6 +61,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             commentCount: payload.commentCount ?? 0,
             emojiOptions: payload.emojiOptions ?? [],
             defaultEmojis: payload.defaultEmojis ?? [],
+            canManage: Boolean(payload.canManage),
           },
         })
       })
@@ -186,12 +191,57 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
     }
   }
 
+  const removeMoment = async () => {
+    if (state.status !== 'ready') return
+    if (
+      !window.confirm(
+        `确定删除神人事件「${state.item.title}」吗？关联的评分、表情和评论也会一并删除，且无法恢复。`,
+      )
+    ) {
+      return
+    }
+    setManageError('')
+    try {
+      await apiRequest(`/api/v1/hall/${encodeURIComponent(momentId)}`, { method: 'DELETE' })
+      window.location.hash = '#hall'
+    } catch (error) {
+      setManageError(
+        error instanceof ApiError && error.status === 403
+          ? '你没有权限删除这条神人事件。'
+          : '删除没有成功，请稍后再试。',
+      )
+    }
+  }
+
   return (
     <section className="page moment-detail-page">
-      <button type="button" className="detail-back" onClick={goBack}>
-        <Icon name="back" size={18} />
-        返回
-      </button>
+      <div className="detail-topbar">
+        <button type="button" className="detail-back" onClick={goBack}>
+          <Icon name="back" size={18} />
+          返回
+        </button>
+        {state.status === 'ready' && state.item.canManage && (
+          <div className="detail-manage-actions">
+            <button type="button" className="secondary-button" onClick={() => setEditOpen(true)}>
+              <Icon name="edit" size={15} />
+              修改
+            </button>
+            <button
+              type="button"
+              className="secondary-button detail-delete"
+              onClick={() => void removeMoment()}
+            >
+              <Icon name="trash" size={15} />
+              删除
+            </button>
+          </div>
+        )}
+      </div>
+      {manageError && (
+        <p className="form-error detail-manage-error" role="alert">
+          {manageError}
+        </p>
+      )}
 
       {state.status === 'loading' && <p className="loading-line">正在读取…</p>}
       {state.status === 'not_found' && <EmptyState icon="spark" title="记录不存在" />}
@@ -377,6 +427,17 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
               ))}
             </div>
           </section>
+
+          {editOpen && (
+            <MomentEditSheet
+              momentId={momentId}
+              initialTitle={state.item.title}
+              initialDetail={state.item.detail}
+              initialTag={state.item.tag}
+              onClose={() => setEditOpen(false)}
+              onSaved={() => window.location.reload()}
+            />
+          )}
         </>
       )}
     </section>

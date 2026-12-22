@@ -25,6 +25,7 @@ import { DEFAULT_EMOJIS, EMOJI_OPTIONS, pickTopEmojis } from './emojis'
 import { resolveCharacterTag } from './characters'
 import type { Env } from './env'
 import { json, readJson } from './http'
+import { canManageContent, handleContentApi } from './content'
 import { computeDeityScore } from './score'
 import { handleSocialApi } from './social'
 import { recentShanghaiDates, shanghaiDate } from './traffic'
@@ -33,7 +34,7 @@ import { verificationPage } from './verify-page'
 
 export type { Env }
 
-const APP_VERSION = 'V0.1-0012'
+const APP_VERSION = 'V0.1-0013'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
@@ -453,8 +454,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         `INSERT INTO events
            (id, title, description, category, mode, city, venue, lat, lng, event_date,
             start_time, end_time, timezone, host, attendees, published, created_at, updated_at,
-            character_tag)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+            character_tag, author_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
       )
         .bind(
           id,
@@ -475,6 +476,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           now,
           characterTag,
+          guard.user.id,
         )
         .run()
       if (primaryLat !== null && primaryLng !== null) {
@@ -497,39 +499,6 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       return json({ ok: true, item }, { status: 201 })
     }
     return methodNotAllowed()
-  }
-
-  const adminEventMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)$/)
-  if (adminEventMatch) {
-    if (request.method !== 'DELETE') return methodNotAllowed()
-    const eventId = decodeURIComponent(adminEventMatch[1])
-    const event = await env.DB.prepare('SELECT id FROM events WHERE id = ?')
-      .bind(eventId)
-      .first<{ id: string }>()
-    if (!event) return json({ ok: false, error: 'not_found' }, { status: 404 })
-    await env.DB.batch([
-      env.DB.prepare(
-        'DELETE FROM comments WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
-      ).bind(eventId),
-      env.DB.prepare(
-        'DELETE FROM ratings WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
-      ).bind(eventId),
-      env.DB.prepare(
-        'DELETE FROM emoji_reactions WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
-      ).bind(eventId),
-      env.DB.prepare(
-        'DELETE FROM moment_protagonists WHERE entry_id IN (SELECT id FROM moment_entries WHERE event_id = ?)',
-      ).bind(eventId),
-      env.DB.prepare('DELETE FROM moment_entries WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM event_locations WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM event_checkins WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM event_comments WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM event_ratings WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM event_emoji_reactions WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM moment_submissions WHERE event_id = ?').bind(eventId),
-      env.DB.prepare('DELETE FROM events WHERE id = ?').bind(eventId),
-    ])
-    return json({ ok: true })
   }
 
   const eventLocationsMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)\/locations$/)
@@ -700,8 +669,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       const now = new Date().toISOString()
       await env.DB.prepare(
         `INSERT INTO news_posts
-           (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)`,
+           (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?)`,
       )
         .bind(
           id,
@@ -717,6 +686,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           now,
           characterTag,
+          guard.user.id,
         )
         .run()
       const item = await env.DB.prepare('SELECT * FROM news_posts WHERE id = ?').bind(id).first()
@@ -909,8 +879,9 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
             `INSERT INTO events
                (id, title, description, category, mode, city, venue, lat, lng,
                 event_date, start_time, end_time, timezone, host, attendees,
-                published, created_at, updated_at, group_name, group_number, group_link, character_tag)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?)`,
+                published, created_at, updated_at, group_name, group_number, group_link, character_tag,
+                author_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?)`,
           ).bind(
             eventId,
             submission.title,
@@ -931,6 +902,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
             submission.group_number,
             submission.group_link,
             submission.character_tag,
+            submission.user_id,
           ),
         ]
         if (
@@ -990,8 +962,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       await env.DB.batch([
         env.DB.prepare(
           `INSERT INTO news_posts
-             (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag)
-           VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?, ?)`,
+             (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id)
+           VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?, ?, ?)`,
         ).bind(
           crypto.randomUUID(),
           submission.category,
@@ -1002,6 +974,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           now,
           submission.character_tag,
+          submission.user_id,
         ),
         env.DB.prepare(
           `UPDATE news_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
@@ -1083,7 +1056,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const item = await env.DB.prepare(
       `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
               start_time, end_time, timezone, host, attendees,
-              group_name, group_number, group_link, character_tag, created_at, updated_at
+              group_name, group_number, group_link, character_tag, author_id, created_at, updated_at
          FROM events
         WHERE id = ? AND published = 1`,
     )
@@ -1172,7 +1145,17 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
           .bind(id, viewer.id)
           .first<{ present: number }>()
       : null
-    return json({ ok: true, item, hall, locations, checkedIn: Boolean(checkin?.present) })
+    return json({
+      ok: true,
+      item,
+      hall,
+      locations,
+      checkedIn: Boolean(checkin?.present),
+      canManage: canManageContent(
+        viewer,
+        typeof eventRecord.author_id === 'string' ? eventRecord.author_id : null,
+      ),
+    })
   }
 
   if (url.pathname === '/api/v1/events') {
@@ -1192,14 +1175,23 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const id = decodeURIComponent(newsMatch[1])
     const item = await env.DB.prepare(
       `SELECT id, section, category, title, excerpt, body, source, official, pinned,
-              status, published_at, created_at, updated_at, character_tag
+              status, published_at, created_at, updated_at, character_tag, author_id
          FROM news_posts
         WHERE id = ? AND status = 'published'`,
     )
       .bind(id)
       .first()
     if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
-    return json({ ok: true, item })
+    const viewer = await getSessionUser(request, env)
+    const newsRecord = item as Record<string, unknown>
+    return json({
+      ok: true,
+      item,
+      canManage: canManageContent(
+        viewer,
+        typeof newsRecord.author_id === 'string' ? newsRecord.author_id : null,
+      ),
+    })
   }
 
   if (url.pathname === '/api/v1/news') {
@@ -1223,7 +1215,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const item = await env.DB.prepare(
       `SELECT m.id, m.event_id AS eventId, m.title, m.detail, m.tag, m.score,
               m.protagonist, m.protagonist_note AS protagonistNote,
-              m.protagonist_user_id AS protagonistUserId,
+              m.protagonist_user_id AS protagonistUserId, m.author_id AS authorId,
               pu.id AS protagonistUid, pu.display_name AS protagonistDisplayName,
               m.created_at AS createdAt,
               e.title AS eventTitle, e.event_date AS eventDate, e.mode AS eventMode,
@@ -1300,6 +1292,10 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       viewer: viewer
         ? { id: viewer.id, uid: `#${viewer.id}`, displayName: viewer.display_name }
         : null,
+      canManage: canManageContent(
+        viewer,
+        typeof item.authorId === 'string' ? item.authorId : null,
+      ),
       ratingCount,
       ratingAverage,
       reactionCount,
@@ -1411,6 +1407,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   const adminResponse = await handleAdmin(request, env, url)
   if (adminResponse) return adminResponse
+
+  const contentResponse = await handleContentApi(request, env, url)
+  if (contentResponse) return contentResponse
 
   const socialResponse = await handleSocialApi(request, env, url)
   if (socialResponse) return socialResponse

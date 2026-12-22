@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
       },
       assets: {
         notFoundHandling: 'single-page-application',
+        runWorkerFirst: ['/api', '/api/*'],
       },
       env: {
         DB: bindings.d1({

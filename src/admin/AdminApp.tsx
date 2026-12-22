@@ -287,9 +287,7 @@ function EventsSection() {
   const { status, items } = useCollection<AdminEventItem>('/api/v1/admin/events', version)
   const [form, setForm] = useState<EventFormState>(emptyEvent)
   const [busy, setBusy] = useState(false)
-  const [deleting, setDeleting] = useState('')
   const [error, setError] = useState('')
-  const [deleteError, setDeleteError] = useState('')
 
   const update = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -314,26 +312,6 @@ function EventsSection() {
       setError(errorText(errorCode(err)))
     } finally {
       setBusy(false)
-    }
-  }
-
-  const removeEvent = async (item: AdminEventItem) => {
-    if (deleting) return
-    const confirmed = window.confirm(
-      `确定删除活动「${item.title}」吗？关联的打卡、评分、评论和神人事件也会一并删除，且无法恢复。`,
-    )
-    if (!confirmed) return
-    setDeleting(item.id)
-    setDeleteError('')
-    try {
-      await apiRequest(`/api/v1/admin/events/${encodeURIComponent(item.id)}`, {
-        method: 'DELETE',
-      })
-      setVersion((current) => current + 1)
-    } catch (err) {
-      setDeleteError(errorText(errorCode(err)))
-    } finally {
-      setDeleting('')
     }
   }
 
@@ -452,7 +430,6 @@ function EventsSection() {
 
       <div className="admin-list-block">
         <h2>活动列表</h2>
-        {deleteError && <p className="form-error">{deleteError}</p>}
         {status === 'loading' && <p className="admin-message">正在读取…</p>}
         {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
         {status === 'ready' && items.length === 0 && <p className="admin-message">暂无活动</p>}
@@ -469,14 +446,6 @@ function EventsSection() {
                 <div className="admin-event-meta">
                   <span className="chip">{item.character_tag || '综合'}</span>
                   <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
-                  <button
-                    type="button"
-                    className="admin-small-button admin-small-button--danger"
-                    onClick={() => void removeEvent(item)}
-                    disabled={deleting === item.id}
-                  >
-                    {deleting === item.id ? '删除中…' : '删除'}
-                  </button>
                 </div>
               </article>
             ))}

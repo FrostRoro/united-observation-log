@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { EventEditSheet } from '../components/ContentEditSheets'
 import { EmptyState } from '../components/EmptyState'
 import { EventInteractions } from '../components/EventInteractions'
 import { EventMiniMap } from '../components/EventMiniMap'
@@ -17,6 +18,7 @@ type DetailState =
       hall: HallSummary[]
       locations: EventLocation[]
       checkedIn: boolean
+      canManage: boolean
     }
   | { status: 'not_found' }
   | { status: 'error' }
@@ -34,6 +36,8 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
   const [checkinBusy, setCheckinBusy] = useState(false)
   const [checkinMessage, setCheckinMessage] = useState('')
   const [checkinError, setCheckinError] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [manageError, setManageError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -43,6 +47,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       hall: HallSummary[]
       locations?: EventLocation[]
       checkedIn?: boolean
+      canManage?: boolean
     }>(`/api/v1/events/${encodeURIComponent(eventId)}`)
       .then((payload) => {
         if (!cancelled) {
@@ -52,6 +57,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
             hall: payload.hall ?? [],
             locations: payload.locations ?? [],
             checkedIn: Boolean(payload.checkedIn),
+            canManage: Boolean(payload.canManage),
           })
         }
       })
@@ -155,12 +161,57 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
     }
   }
 
+  const removeEvent = async () => {
+    if (state.status !== 'ready') return
+    if (
+      !window.confirm(
+        `确定删除活动「${state.item.title}」吗？关联的打卡、评分、评论和神人事件也会一并删除，且无法恢复。`,
+      )
+    ) {
+      return
+    }
+    setManageError('')
+    try {
+      await apiRequest(`/api/v1/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' })
+      window.location.hash = '#activities'
+    } catch (error) {
+      setManageError(
+        error instanceof ApiError && error.status === 403
+          ? '你没有权限删除这场活动。'
+          : '删除没有成功，请稍后再试。',
+      )
+    }
+  }
+
   return (
     <section className="page event-detail-page">
-      <button type="button" className="detail-back" onClick={goBack}>
-        <Icon name="back" size={18} />
-        返回
-      </button>
+      <div className="detail-topbar">
+        <button type="button" className="detail-back" onClick={goBack}>
+          <Icon name="back" size={18} />
+          返回
+        </button>
+        {state.status === 'ready' && state.canManage && (
+          <div className="detail-manage-actions">
+            <button type="button" className="secondary-button" onClick={() => setEditOpen(true)}>
+              <Icon name="edit" size={15} />
+              修改
+            </button>
+            <button
+              type="button"
+              className="secondary-button detail-delete"
+              onClick={() => void removeEvent()}
+            >
+              <Icon name="trash" size={15} />
+              删除
+            </button>
+          </div>
+        )}
+      </div>
+      {manageError && (
+        <p className="form-error detail-manage-error" role="alert">
+          {manageError}
+        </p>
+      )}
 
       {state.status === 'loading' && <p className="loading-line">正在读取…</p>}
 
@@ -377,6 +428,14 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
           )}
 
           <EventInteractions eventId={eventId} />
+
+          {editOpen && (
+            <EventEditSheet
+              event={state.item}
+              onClose={() => setEditOpen(false)}
+              onSaved={() => window.location.reload()}
+            />
+          )}
         </>
       )}
 

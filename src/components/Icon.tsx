@@ -26,6 +26,7 @@ export type IconName =
   | 'share'
   | 'send'
   | 'signal'
+  | 'trash'
 
 const icons: Record<IconName, ReactNode> = {
   calendar: (
@@ -140,6 +141,12 @@ const icons: Record<IconName, ReactNode> = {
     </>
   ),
   send: <path d="M21 3.5L10.2 14.3M21 3.5l-6.7 17-4.1-6.2-6.2-4.1L21 3.5Z" />,
+  trash: (
+    <>
+      <path d="M4 7h16M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7" />
+      <path d="M10 11v5M14 11v5" />
+    </>
+  ),
   signal: (
     <>
       <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
