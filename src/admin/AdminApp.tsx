@@ -10,7 +10,6 @@ import { useCollection } from '../lib/useCollection'
 import { useTheme } from '../lib/useTheme'
 import type {
   AdminEventItem,
-  AdminNewsItem,
   AdminOverviewCounts,
   AdminTraffic,
   AdminUserItem,
@@ -427,31 +426,6 @@ function EventsSection() {
         />
         {error && <p className="form-error">{error}</p>}
       </form>
-
-      <div className="admin-list-block">
-        <h2>活动列表</h2>
-        {status === 'loading' && <p className="admin-message">正在读取…</p>}
-        {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
-        {status === 'ready' && items.length === 0 && <p className="admin-message">暂无活动</p>}
-        {status === 'ready' && items.length > 0 && (
-          <div className="admin-list">
-            {items.map((item) => (
-              <article className="admin-list-item" key={item.id}>
-                <div>
-                  <h3>{item.title}</h3>
-                  <p>
-                    {item.event_date} · {item.city || '—'} · {item.category === 'official' ? '官方' : '同人'}
-                  </p>
-                </div>
-                <div className="admin-event-meta">
-                  <span className="chip">{item.character_tag || '综合'}</span>
-                  <span className="chip">{item.mode === 'online' ? '线上' : '线下'}</span>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
 
       {status === 'ready' && items.length > 0 && <EventLocationsManager events={items} />}
       {status === 'ready' && items.length > 0 && (
@@ -873,8 +847,6 @@ const emptyNews: NewsFormState = {
 }
 
 function NewsSection() {
-  const [version, setVersion] = useState(0)
-  const { status, items } = useCollection<AdminNewsItem>('/api/v1/admin/news', version)
   const [form, setForm] = useState<NewsFormState>(emptyNews)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -893,7 +865,6 @@ function NewsSection() {
         body: JSON.stringify(form),
       })
       setForm(emptyNews)
-      setVersion((current) => current + 1)
     } catch (err) {
       setError(errorText(errorCode(err)))
     } finally {
@@ -976,29 +947,6 @@ function NewsSection() {
         />
         {error && <p className="form-error">{error}</p>}
       </form>
-
-      <div className="admin-list-block">
-        <h2>资讯列表</h2>
-        {status === 'loading' && <p className="admin-message">正在读取…</p>}
-        {status === 'error' && <p className="admin-message admin-message--error">读取失败</p>}
-        {status === 'ready' && items.length === 0 && <p className="admin-message">暂无资讯</p>}
-        {status === 'ready' && items.length > 0 && (
-          <div className="admin-list">
-            {items.map((item) => (
-              <article className="admin-list-item" key={item.id}>
-                <div>
-                  <h3>{item.title}</h3>
-                  <p>
-                    {item.section === 'activity' ? '官方动态' : '社区动态'} · {item.source}
-                  </p>
-                </div>
-                <span className="chip">{item.character_tag || '综合'}</span>
-                <span className="chip">{item.category}</span>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   )
 }
