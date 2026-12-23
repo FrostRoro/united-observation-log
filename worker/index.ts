@@ -22,7 +22,7 @@ import {
   verifyEmailToken,
 } from './email'
 import { DEFAULT_EMOJIS, EMOJI_OPTIONS, pickTopEmojis } from './emojis'
-import { resolveCharacterTag } from './characters'
+import { CHARACTERS, resolveCharacterTag } from './characters'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { canManageContent, handleContentApi } from './content'
@@ -34,7 +34,7 @@ import { verificationPage } from './verify-page'
 
 export type { Env }
 
-const APP_VERSION = 'V0.1-0017'
+const APP_VERSION = 'V0.1-0018'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
@@ -990,6 +990,142 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         .run()
     }
     return json({ ok: true })
+  }
+
+  if (path === '/api/v1/admin/ingest' && request.method === 'GET') {
+    const result = await env.DB.prepare(
+      `SELECT id, source_id, external_id, kind, source_name, source_url, title, summary, body,
+              original_title, published_at, category, character_tag, payload, status,
+              result_id, error, fetched_at, reviewed_at, reviewed_by, created_at, updated_at
+         FROM ingest_items
+        WHERE status = 'pending'
+        ORDER BY CASE kind WHEN 'event' THEN 0 ELSE 1 END, published_at DESC, created_at DESC`,
+    ).all()
+    const items = result.results ?? []
+    return json({ ok: true, total: items.length, items })
+  }
+
+  const ingestReviewMatch = path.match(/^\/api\/v1\/admin\/ingest\/([^/]+)\/review$/)
+  if (ingestReviewMatch) {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const id = decodeURIComponent(ingestReviewMatch[1])
+    const body = await readJson<{ action?: unknown }>(request)
+    const action = body?.action === 'approve' ? 'approve' : body?.action === 'reject' ? 'reject' : null
+    if (!action) return invalidInput()
+
+    const item = await env.DB.prepare('SELECT * FROM ingest_items WHERE id = ?')
+      .bind(id)
+      .first<{
+        id: string
+        kind: 'news' | 'event'
+        source_name: string
+        source_url: string
+        title: string
+        summary: string
+        body: string
+        published_at: string | null
+        category: string | null
+        character_tag: string
+        payload: string
+        status: string
+      }>()
+    if (!item) return json({ ok: false, error: 'not_found' }, { status: 404 })
+    if (item.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
+
+    const now = new Date().toISOString()
+    if (action === 'reject') {
+      await env.DB.prepare(
+        `UPDATE ingest_items
+            SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, updated_at = ?
+          WHERE id = ? AND status = 'pending'`,
+      )
+        .bind(now, guard.user.id, now, id)
+        .run()
+      return json({ ok: true })
+    }
+
+    let payload: Record<string, unknown> = {}
+    try {
+      const parsed = JSON.parse(item.payload)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        payload = parsed as Record<string, unknown>
+      }
+    } catch {
+      return json({ ok: false, error: 'invalid_ingest_payload' }, { status: 400 })
+    }
+    const resultId = crypto.randomUUID()
+
+    if (item.kind === 'news') {
+      if (!item.title.trim()) return json({ ok: false, error: 'invalid_ingest_payload' }, { status: 400 })
+      await env.DB.prepare(
+        `INSERT INTO news_posts
+           (id, section, category, title, excerpt, body, source, official, pinned, status,
+            published_at, created_at, updated_at, character_tag, author_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 'published', ?, ?, ?, ?, ?)`,
+      )
+        .bind(
+          resultId,
+          payload.section === 'community' ? 'community' : 'activity',
+          cleanText(payload.category, 40) || '官方动态',
+          item.title,
+          item.summary || item.body.slice(0, 120),
+          item.body,
+          item.source_name,
+          item.published_at || now,
+          now,
+          now,
+          CHARACTERS.includes(item.character_tag) ? item.character_tag : '综合',
+          guard.user.id,
+        )
+        .run()
+    } else {
+      const title = cleanText(payload.title, 200)
+      const eventDate = cleanText(payload.eventDate, 10)
+      const mode = payload.mode === 'online' ? 'online' : 'offline'
+      const category = payload.category === 'fan' ? 'fan' : 'official'
+      if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+        return json({ ok: false, error: 'invalid_ingest_payload' }, { status: 400 })
+      }
+      const characterTag =
+        typeof payload.characterTag === 'string' && CHARACTERS.includes(payload.characterTag)
+          ? payload.characterTag
+          : '综合'
+      await env.DB.prepare(
+        `INSERT INTO events
+           (id, title, description, category, mode, city, venue, lat, lng, event_date,
+            start_time, end_time, timezone, host, attendees, published, created_at, updated_at,
+            character_tag, author_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, 0, 1, ?, ?, ?, ?)`,
+      )
+        .bind(
+          resultId,
+          title,
+          cleanText(payload.description, 5000) || item.summary || item.body,
+          category,
+          mode,
+          cleanText(payload.city, 60) || null,
+          cleanText(payload.venue, 120) || null,
+          eventDate,
+          cleanText(payload.startTime, 5),
+          cleanText(payload.endTime, 5),
+          cleanText(payload.timezone, 20) || 'JST',
+          cleanText(payload.host, 120) || 'KAMITSUBAKI STUDIO',
+          now,
+          now,
+          characterTag,
+          guard.user.id,
+        )
+        .run()
+    }
+
+    await env.DB.prepare(
+      `UPDATE ingest_items
+          SET status = 'approved', result_id = ?, reviewed_at = ?, reviewed_by = ?, updated_at = ?
+        WHERE id = ? AND status = 'pending'`,
+    )
+      .bind(resultId, now, guard.user.id, now, id)
+      .run()
+    return json({ ok: true, kind: item.kind, resultId })
   }
 
   if (path === '/api/v1/admin/users' && request.method === 'GET') {

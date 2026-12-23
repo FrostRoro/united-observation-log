@@ -29,6 +29,21 @@ const sections: Array<{ key: AdminSection; label: string }> = [
   { key: 'users', label: '用户' },
 ]
 
+interface IngestItem {
+  id: string
+  kind: 'news' | 'event'
+  source_name: string
+  source_url: string
+  title: string
+  summary: string
+  body: string
+  original_title: string
+  published_at: string | null
+  category: string | null
+  character_tag: string
+  payload: string
+}
+
 const errorText = (code: string): string => {
   switch (code) {
     case 'invalid_credentials':
@@ -37,6 +52,10 @@ const errorText = (code: string): string => {
       return '此账号没有管理权限'
     case 'invalid_input':
       return '请检查填写内容'
+    case 'invalid_ingest_payload':
+      return '抓取内容字段不完整，无法发布'
+    case 'already_reviewed':
+      return '这条内容已经审核过'
     case 'network_error':
       return '网络异常，请稍后再试'
     default:
@@ -975,7 +994,20 @@ function protagonistNames(item: MomentSubmissionItem): string {
   return item.protagonist_name || '未设置'
 }
 
+function parseIngestPayload(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+  } catch {
+    // ignore malformed payload
+  }
+  return {}
+}
+
 function ReviewSection() {
+  const [ingest, setIngest] = useState<IngestItem[]>([])
   const [moment, setMoment] = useState<MomentSubmissionItem[]>([])
   const [news, setNews] = useState<NewsSubmissionItem[]>([])
   const [event, setEvent] = useState<EventSubmissionItem[]>([])
@@ -985,12 +1017,16 @@ function ReviewSection() {
 
   const load = async () => {
     try {
-      const payload = await apiRequest<{
-        ok: boolean
-        moment: MomentSubmissionItem[]
-        news: NewsSubmissionItem[]
-        event: EventSubmissionItem[]
-      }>('/api/v1/admin/submissions')
+      const [payload, ingestPayload] = await Promise.all([
+        apiRequest<{
+          ok: boolean
+          moment: MomentSubmissionItem[]
+          news: NewsSubmissionItem[]
+          event: EventSubmissionItem[]
+        }>('/api/v1/admin/submissions'),
+        apiRequest<{ ok: boolean; items: IngestItem[] }>('/api/v1/admin/ingest'),
+      ])
+      setIngest(ingestPayload.items ?? [])
       setMoment(payload.moment ?? [])
       setNews(payload.news ?? [])
       setEvent(payload.event ?? [])
@@ -1004,14 +1040,18 @@ function ReviewSection() {
 
   useEffect(() => {
     let cancelled = false
-    apiRequest<{
-      ok: boolean
-      moment: MomentSubmissionItem[]
-      news: NewsSubmissionItem[]
-      event: EventSubmissionItem[]
-    }>('/api/v1/admin/submissions')
-      .then((payload) => {
+    Promise.all([
+      apiRequest<{
+        ok: boolean
+        moment: MomentSubmissionItem[]
+        news: NewsSubmissionItem[]
+        event: EventSubmissionItem[]
+      }>('/api/v1/admin/submissions'),
+      apiRequest<{ ok: boolean; items: IngestItem[] }>('/api/v1/admin/ingest'),
+    ])
+      .then(([payload, ingestPayload]) => {
         if (cancelled) return
+        setIngest(ingestPayload.items ?? [])
         setMoment(payload.moment ?? [])
         setNews(payload.news ?? [])
         setEvent(payload.event ?? [])
@@ -1043,11 +1083,96 @@ function ReviewSection() {
     }
   }
 
+  const reviewIngest = async (id: string, action: 'approve' | 'reject') => {
+    setBusy(`ingest:${id}`)
+    setError('')
+    try {
+      await apiRequest(`/api/v1/admin/ingest/${encodeURIComponent(id)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      })
+      await load()
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
+
   if (loading) return <p className="admin-message">正在读取…</p>
 
   return (
     <div className="admin-section">
       {error && <p className="form-error">{error}</p>}
+      <div className="admin-list-block">
+        <h2>官网抓取</h2>
+        {ingest.length === 0 && <p className="admin-message">暂无待审抓取</p>}
+        {ingest.length > 0 && (
+          <div className="admin-list">
+            {ingest.map((item) => {
+              const payload = parseIngestPayload(item.payload)
+              const time = [payload.startTime, payload.endTime]
+                .filter((value): value is string => typeof value === 'string' && value.length > 0)
+                .join('–')
+              return (
+                <article className="admin-list-item admin-list-item--review" key={item.id}>
+                  <div>
+                    <h3>
+                      <span className="chip">{item.kind === 'event' ? '活动' : '资讯'}</span>{' '}
+                      {item.title}
+                    </h3>
+                    <p>
+                      来源：
+                      <a href={item.source_url} target="_blank" rel="noreferrer">
+                        {item.source_name}
+                      </a>
+                      {item.published_at && ` · ${item.published_at.slice(0, 10)}`}
+                    </p>
+                    {item.kind === 'event' && (
+                      <p>
+                        {[
+                          typeof payload.eventDate === 'string' ? payload.eventDate : '',
+                          time,
+                          typeof payload.city === 'string' ? payload.city : '',
+                          typeof payload.venue === 'string' ? payload.venue : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    <p className="admin-review-body">{item.summary}</p>
+                    <p>
+                      原标题：{item.original_title}
+                      {' · '}
+                      <a href={item.source_url} target="_blank" rel="noreferrer">
+                        查看原文
+                      </a>
+                    </p>
+                  </div>
+                  <div className="admin-review-actions">
+                    <button
+                      type="button"
+                      className="admin-small-button"
+                      onClick={() => void reviewIngest(item.id, 'approve')}
+                      disabled={Boolean(busy)}
+                    >
+                      通过
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-small-button admin-small-button--muted"
+                      onClick={() => void reviewIngest(item.id, 'reject')}
+                      disabled={Boolean(busy)}
+                    >
+                      忽略
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
       <div className="admin-list-block">
         <h2>活动投稿</h2>
         {event.length === 0 && <p className="admin-message">暂无待审活动</p>}
