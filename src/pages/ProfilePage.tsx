@@ -56,6 +56,7 @@ export function ProfilePage() {
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [editOpen, setEditOpen] = useState(false)
+  const [paymentOpen, setPaymentOpen] = useState<'wechat' | 'alipay' | null>(null)
   const [stats, setStats] = useState<MyStats | null>(null)
   const [submissions, setSubmissions] = useState<MySubmissions | null>(null)
   const [checkins, setCheckins] = useState<CheckinItem[] | null>(null)
@@ -89,6 +90,15 @@ export function ProfilePage() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [editOpen])
+
+  useEffect(() => {
+    if (!paymentOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPaymentOpen(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [paymentOpen])
 
   useEffect(() => {
     const refreshProfile = () => {
@@ -613,9 +623,29 @@ export function ProfilePage() {
             <span className="tag tag--today">无付费功能</span>
           </div>
           <p>
-            联合观测日志对所有观测者完全免费：不卖榜单位置，不接开屏广告。服务器、域名和内容审核的成本，由观测者们自愿赞助覆盖。
+            联合观测日志的所有功能对观测者完全免费，服务器、域名和内容审核的成本由自愿赞助覆盖。
           </p>
+          <div className="support-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setPaymentOpen('wechat')}
+            >
+              微信
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setPaymentOpen('alipay')}
+            >
+              支付宝
+            </button>
+          </div>
         </div>
+        <a className="support-contributors" href="#contributors">
+          <span>贡献名单（暂未开放，敬请期待）</span>
+          <Icon name="chevron" size={16} />
+        </a>
       </section>
 
       <section className="profile-section">
@@ -642,6 +672,21 @@ export function ProfilePage() {
               </li>
             </ul>
           </details>
+          <details>
+            <summary>联系与反馈</summary>
+            <div className="contact-card">
+              <p>神椿市联合观测站总群</p>
+              <p className="contact-card-number">群号：912827350</p>
+              <a
+                className="primary-button"
+                href="https://qm.qq.com/q/WomDCpsxmW"
+                target="_blank"
+                rel="noreferrer"
+              >
+                点击入群
+              </a>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -651,6 +696,45 @@ export function ProfilePage() {
         <span>版本 {APP_VERSION}</span>
       </footer>
     </section>
+
+      {createPortal(
+        paymentOpen && (
+          <div className="payment-layer">
+            <div className="sheet-backdrop" onClick={() => setPaymentOpen(null)} />
+            <section
+              className="payment-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label={paymentOpen === 'wechat' ? '微信收款码' : '支付宝收款码'}
+            >
+              <header className="payment-head">
+                <div>
+                  <p className="page-eyebrow">SUPPORT</p>
+                  <h2>{paymentOpen === 'wechat' ? '微信收款码' : '支付宝收款码'}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setPaymentOpen(null)}
+                  aria-label="关闭"
+                >
+                  <Icon name="close" size={17} />
+                </button>
+              </header>
+              <div className="payment-qr">
+                <img
+                  src={paymentOpen === 'wechat' ? '/payment/wechat.jpg' : '/payment/alipay.jpg'}
+                  alt={paymentOpen === 'wechat' ? '微信收款码' : '支付宝收款码'}
+                />
+              </div>
+              <p className="payment-note">
+                使用{paymentOpen === 'wechat' ? '微信' : '支付宝'}扫码，感谢你的支持。
+              </p>
+            </section>
+          </div>
+        ),
+        document.body,
+      )}
 
       {createPortal(
         <div className={`sheet-layer${editOpen ? ' is-open' : ''}`} aria-hidden={!editOpen}>

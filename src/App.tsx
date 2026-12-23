@@ -3,6 +3,7 @@ import './App.css'
 import { Icon, type IconName } from './components/Icon'
 import { useTheme } from './lib/useTheme'
 import { ActivitiesPage } from './pages/ActivitiesPage'
+import { ContributorsPage } from './pages/ContributorsPage'
 import { EventDetailPage } from './pages/EventDetailPage'
 import { HallPage } from './pages/HallPage'
 import { MapPage } from './pages/MapPage'
@@ -27,6 +28,7 @@ type Route =
   | { name: 'moment'; id: string }
   | { name: 'news'; id: string }
   | { name: 'online' }
+  | { name: 'contributors' }
 
 const isTabKey = (value: string): value is TabKey => tabs.some((tab) => tab.key === value)
 
@@ -45,6 +47,7 @@ function parseRoute(): Route {
     if (id) return { name: 'news', id }
   }
   if (value === 'online') return { name: 'online' }
+  if (value === 'contributors') return { name: 'contributors' }
   return { name: 'tab', tab: isTabKey(value) ? value : 'map' }
 }
 
@@ -111,6 +114,8 @@ function App() {
           <NewsDetailPage key={route.id} newsId={route.id} />
         ) : route.name === 'online' ? (
           <OnlineStationPage />
+        ) : route.name === 'contributors' ? (
+          <ContributorsPage />
         ) : (
           <>
             {route.tab === 'activities' && <ActivitiesPage />}
