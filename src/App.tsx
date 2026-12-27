@@ -3,6 +3,7 @@ import './App.css'
 import { Icon, type IconName } from './components/Icon'
 import { useTheme } from './lib/useTheme'
 import { ActivitiesPage } from './pages/ActivitiesPage'
+import { CommunityPage } from './pages/CommunityPage'
 import { ContributorsPage } from './pages/ContributorsPage'
 import { EventDetailPage } from './pages/EventDetailPage'
 import { HallPage } from './pages/HallPage'
@@ -15,10 +16,10 @@ import { ProfilePage } from './pages/ProfilePage'
 import type { TabKey } from './types'
 
 const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
-  { key: 'activities', label: '活动', icon: 'calendar' },
-  { key: 'hall', label: '神人榜', icon: 'spark' },
   { key: 'map', label: '地图', icon: 'map' },
+  { key: 'hall', label: '神人榜', icon: 'spark' },
   { key: 'news', label: '资讯', icon: 'news' },
+  { key: 'community', label: '动态', icon: 'send' },
   { key: 'profile', label: '我的', icon: 'user' },
 ]
 
@@ -48,6 +49,7 @@ function parseRoute(): Route {
   }
   if (value === 'online') return { name: 'online' }
   if (value === 'contributors') return { name: 'contributors' }
+  if (value === 'activities') return { name: 'tab', tab: 'activities' }
   return { name: 'tab', tab: isTabKey(value) ? value : 'map' }
 }
 
@@ -122,6 +124,7 @@ function App() {
             {route.tab === 'hall' && <HallPage />}
             {route.tab === 'map' && <MapPage theme={theme} />}
             {route.tab === 'news' && <NewsPage />}
+            {route.tab === 'community' && <CommunityPage />}
             {route.tab === 'profile' && <ProfilePage />}
           </>
         )}
@@ -129,7 +132,9 @@ function App() {
 
       <nav className="app-nav" aria-label="主导航">
         {tabs.map((item) => {
-          const active = route.name === 'tab' && route.tab === item.key
+          const active =
+            route.name === 'tab' &&
+            (route.tab === item.key || (item.key === 'map' && route.tab === 'activities'))
           return (
             <button
               key={item.key}

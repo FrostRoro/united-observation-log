@@ -23,6 +23,11 @@ export default defineConfig(({ mode }) => {
           id: isProduction ? productionDatabaseId : stagingDatabaseId,
           name: isProduction ? 'unitedobs-prod' : 'unitedobs-staging',
         }),
+        ...(isProduction
+          ? {}
+          : {
+              MEDIA_KV: bindings.kv({ id: '0cfb08b2e3c44319b8e65b0c826260d1' }),
+            }),
         RESEND_API_KEY: bindings.secret(),
         APP_ORIGIN: bindings.text(
           isProduction

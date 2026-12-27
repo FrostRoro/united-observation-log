@@ -204,6 +204,10 @@ export function ActivitiesPage() {
       <div className="activities-head">
         <PageHeader eyebrow="OBSERVATION CALENDAR" title="活动" />
         <div className="activities-head-actions">
+          <a className="activities-map-link" href="#map">
+            <Icon name="map" size={13} />
+            查看地图
+          </a>
           <div
             className="segmented activity-segment activity-segment--compact"
             role="tablist"

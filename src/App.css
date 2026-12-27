@@ -3492,6 +3492,7 @@
   font-size: 9.5px;
 }
 
+.map-calendar-link,
 .map-online-link {
   position: absolute;
   top: 14px;
@@ -3512,13 +3513,44 @@
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
 }
 
+.map-calendar-link {
+  color: #e8fbff;
+  border-color: rgba(103, 221, 243, 0.4);
+  background: #0b2b3b;
+}
+
+.map-calendar-link:hover,
 .map-online-link:hover {
   color: #ffffff;
   background: #14243b;
 }
 
+.map-calendar-link:active,
 .map-online-link:active {
   transform: scale(0.96);
+}
+
+.map-online-link {
+  top: 56px;
+}
+
+.activities-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.activities-map-link:hover {
+  color: var(--cyan);
+  border-color: var(--line-strong);
 }
 
 .moment-section h2 {

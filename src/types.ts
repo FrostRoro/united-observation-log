@@ -1,4 +1,4 @@
-export type TabKey = 'activities' | 'hall' | 'map' | 'news' | 'profile'
+export type TabKey = 'activities' | 'hall' | 'map' | 'news' | 'community' | 'profile'
 
 export type UserRole = 'user' | 'moderator' | 'admin'
 

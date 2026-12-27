@@ -287,6 +287,11 @@ export function MapPage({ theme }: { theme: Theme }) {
           })}
         </div>
 
+        <a className="map-calendar-link" href="#activities">
+          <Icon name="calendar" size={14} />
+          按日期查看活动
+        </a>
+
         <a className="map-online-link" href="#online">
           <Icon name="signal" size={14} />
           线上观测

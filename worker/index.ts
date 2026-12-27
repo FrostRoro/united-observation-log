@@ -1,4 +1,4 @@
-﻿import {
+import {
   clearedSessionCookie,
   createSession,
   deleteSession,
@@ -26,6 +26,7 @@ import { CHARACTERS, resolveCharacterTag } from './characters'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { canManageContent, handleContentApi } from './content'
+import { handleMediaApi } from './media'
 import { computeDeityScore } from './score'
 import { handleSocialApi } from './social'
 import { recentShanghaiDates, shanghaiDate } from './traffic'
@@ -1538,6 +1539,9 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
 }
 
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
+  const mediaResponse = await handleMediaApi(request, env, url)
+  if (mediaResponse) return mediaResponse
+
   const authResponse = await handleAuth(request, env, url)
   if (authResponse) return authResponse
 
