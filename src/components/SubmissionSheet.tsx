@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
+import { ImageUploadField } from './ImageUploadField'
 import { PLACE_SEARCH_HINT, PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
 import type { EventItem } from '../types'
@@ -115,6 +116,7 @@ export function MomentSubmitSheet({
   const [customTag, setCustomTag] = useState('')
   const [tagError, setTagError] = useState('')
   const [anonymous, setAnonymous] = useState(false)
+  const [images, setImages] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [viewer, setViewer] = useState<{ uid: string; displayName: string } | null>(null)
@@ -260,6 +262,7 @@ export function MomentSubmitSheet({
           protagonists: protagonists.map((item) =>
             item.userId ? { userId: item.userId } : { name: item.displayName },
           ),
+          imageUrl: images[0] ?? '',
         }),
       })
       onSubmitted('投稿已提交，等待管理员审核。')
@@ -368,6 +371,15 @@ export function MomentSubmitSheet({
         )}
         {tagError && <p className="form-error">{tagError}</p>}
       </div>
+
+      <ImageUploadField
+        value={images}
+        onChange={setImages}
+        max={1}
+        label="图片（可选）"
+        buttonText="上传图片"
+        hint="可上传一张与事件相关的图片。"
+      />
 
       <div className="field protagonist-field">
         <span>神人（可添加多个，可不填）</span>
@@ -507,6 +519,7 @@ export function NewsSubmitSheet({
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [images, setImages] = useState<string[]>([])
   const [category, setCategory] = useState('同人')
   const [characters, setCharacters] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -527,7 +540,7 @@ export function NewsSubmitSheet({
     try {
       await apiRequest<{ ok: boolean }>('/api/v1/submissions/news', {
         method: 'POST',
-        body: JSON.stringify({ title: title.trim(), body: body.trim(), category, characters }),
+        body: JSON.stringify({ title: title.trim(), body: body.trim(), category, characters, images }),
       })
       onSubmitted('投稿已提交，等待管理员审核。')
     } catch (err) {
@@ -592,6 +605,15 @@ export function NewsSubmitSheet({
       </div>
 
       <CharacterPicker value={characters} onChange={setCharacters} label="相关角色（可多选）" />
+
+      <ImageUploadField
+        value={images}
+        onChange={setImages}
+        max={9}
+        label="图片（最多 9 张）"
+        buttonText="上传图片"
+        hint="首页和列表显示首图，详情页按多图展示。"
+      />
     </SheetShell>
   )
 }
@@ -604,6 +626,7 @@ export function EventSubmitSheet({
   onSubmitted: (message: string) => void
 }) {
   const [title, setTitle] = useState('')
+  const [cover, setCover] = useState<string[]>([])
   const [category, setCategory] = useState<'official' | 'fan'>('fan')
   const [mode, setMode] = useState<'online' | 'offline'>('offline')
   const [eventDate, setEventDate] = useState('')
@@ -662,6 +685,7 @@ export function EventSubmitSheet({
           groupNumber: category === 'fan' ? groupNumber.trim() : '',
           groupLink: category === 'fan' ? groupLink.trim() : '',
           characters,
+          coverUrl: cover[0] ?? '',
         }),
       })
       onSubmitted('活动已提交，后台审核通过后会出现在活动日历。')
@@ -700,6 +724,15 @@ export function EventSubmitSheet({
           required
         />
       </label>
+
+      <ImageUploadField
+        value={cover}
+        onChange={setCover}
+        max={1}
+        label="活动封面"
+        buttonText="上传封面"
+        hint="封面会显示在活动卡片和详情页头图。"
+      />
       <div className="form-grid-two">
         <label className="field">
           <span>类型</span>

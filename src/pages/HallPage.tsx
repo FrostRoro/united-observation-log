@@ -240,6 +240,7 @@ export function HallPage() {
                 aria-label={`查看 ${item.title}`}
               >
                 <span className="hall-rank">{pad2(index + 1)}</span>
+                {item.imageUrl && <img className="hall-card-cover" src={item.imageUrl} alt="" loading="lazy" />}
                 <span className="hall-main">
                   <span className="event-tags">
                     <span className="tag tag--fan">{item.tag}</span>

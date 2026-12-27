@@ -36,6 +36,7 @@ export function NewsPage() {
         <div className="simple-list news-list">
           {filteredItems.map((item) => (
             <a className="simple-card news-card" href={`#news/${encodeURIComponent(item.id)}`} key={item.id}>
+              {item.cover_url && <img className="news-card-cover" src={item.cover_url} alt="" loading="lazy" />}
               <div>
                 <span className="event-tags">
                   <span className="tag tag--fan">{item.category}</span>

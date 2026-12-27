@@ -2626,6 +2626,19 @@
   background: linear-gradient(135deg, #1c2c68 0%, #4d44a2 52%, #2f7693 100%);
 }
 
+.event-hero--with-cover {
+  background: #10203a;
+}
+
+.event-hero-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.58;
+}
+
 .event-hero-ring {
   position: absolute;
   pointer-events: none;
@@ -5043,5 +5056,284 @@
 
   .profile-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Event and news cover images */
+.event-cover {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--chip-bg);
+}
+
+.news-card-cover {
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--chip-bg);
+}
+
+.news-card {
+  align-items: flex-start;
+}
+
+.news-card > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.news-article-cover {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  margin: 0 0 22px;
+  object-fit: cover;
+  border-radius: 22px;
+  background: var(--chip-bg);
+}
+
+.friend-image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.friend-image-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--chip-bg);
+}
+
+.hall-card-cover {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--chip-bg);
+}
+
+.moment-cover {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  margin: 0 0 20px;
+  object-fit: cover;
+  border-radius: 22px;
+  background: var(--chip-bg);
+}
+
+/* Image upload */
+.image-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.image-upload-grid:empty {
+  display: none;
+}
+
+.image-upload-item {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--chip-bg);
+}
+
+.image-upload-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-upload-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(8, 14, 28, 0.72);
+  cursor: pointer;
+}
+
+.image-upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.image-upload-button {
+  align-self: flex-start;
+  width: auto;
+  min-width: 112px;
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+/* Calendar month agenda */
+.calendar-month-agenda {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.calendar-month-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.calendar-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calendar-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  color: inherit;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--chip-bg);
+  cursor: pointer;
+}
+
+.calendar-agenda-item:hover {
+  border-color: var(--line-strong);
+}
+
+.calendar-agenda-item.is-selected {
+  border-color: var(--cyan);
+  background: var(--surface);
+}
+
+.calendar-agenda-item > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.calendar-agenda-date {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 32px;
+}
+
+.calendar-agenda-date b {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.calendar-agenda-date small,
+.calendar-agenda-main small {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+.calendar-agenda-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.calendar-agenda-main strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right slide-out drawer */
+.side-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(4, 10, 22, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.side-drawer-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.side-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 1210;
+  display: flex;
+  flex-direction: column;
+  width: min(50vw, 560px);
+  height: 100dvh;
+  padding: 18px 20px;
+  border-left: 1px solid var(--line);
+  background: var(--surface-strong, var(--surface));
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.24);
+  transform: translateX(100%);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.side-drawer.is-open {
+  transform: translateX(0);
+}
+
+.side-drawer:not(.is-open) {
+  pointer-events: none;
+}
+
+.side-drawer-close {
+  align-self: flex-end;
+}
+
+.side-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 899px) {
+  .side-drawer {
+    width: min(86vw, 480px);
   }
 }

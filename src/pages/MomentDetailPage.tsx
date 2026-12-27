@@ -262,6 +262,10 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             </div>
           </article>
 
+          {state.item.imageUrl && (
+            <img className="moment-cover" src={state.item.imageUrl} alt="" />
+          )}
+
           <section className="moment-section">
             <div className="moment-section-head">
               <h2>神人</h2>

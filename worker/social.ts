@@ -7,6 +7,7 @@ import {
 } from './emojis'
 import type { Env } from './env'
 import { json, readJson } from './http'
+import { cleanMediaUrl, cleanMediaUrls } from './media'
 import { computeDeityScore } from './score'
 import { resolveCharacterTag } from './characters'
 import { shanghaiDate, visitorHash } from './traffic'
@@ -444,10 +445,13 @@ export async function handleSocialApi(
       protagonistUserId?: unknown
       protagonistName?: unknown
       protagonists?: unknown
+      imageUrl?: unknown
     }>(request)
     const eventId = clean(payload?.eventId, 80)
     const title = clean(payload?.title, 120)
     const body = clean(payload?.body, 1000)
+    const imageUrl = cleanMediaUrl(payload?.imageUrl, env)
+    if (imageUrl === null) return invalidInput()
     const rawTag = typeof payload?.tag === 'string' ? payload.tag.trim() : ''
     const tag = rawTag || '难绷'
     const tagLength = Array.from(tag).length
@@ -523,8 +527,8 @@ export async function handleSocialApi(
     await env.DB.prepare(
       `INSERT INTO moment_submissions
          (id, user_id, event_id, title, body, tag, anonymous,
-          protagonist_user_id, protagonist_name, protagonists, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+          protagonist_user_id, protagonist_name, protagonists, status, created_at, image_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
     )
       .bind(
         id,
@@ -538,6 +542,7 @@ export async function handleSocialApi(
         firstProtagonist?.name ?? '',
         JSON.stringify(protagonists),
         new Date().toISOString(),
+        imageUrl || null,
       )
       .run()
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
@@ -564,6 +569,7 @@ export async function handleSocialApi(
       groupNumber?: unknown
       groupLink?: unknown
       characters?: unknown
+      coverUrl?: unknown
     }>(request)
     const title = clean(payload?.title, 120)
     const description = clean(payload?.description, 2000)
@@ -581,6 +587,8 @@ export async function handleSocialApi(
     const hasLat = typeof payload?.lat === 'number' && Number.isFinite(payload.lat)
     const hasLng = typeof payload?.lng === 'number' && Number.isFinite(payload.lng)
     const characterTag = resolveCharacterTag(payload?.characters)
+    const coverUrl = cleanMediaUrl(payload?.coverUrl, env)
+    if (coverUrl === null) return invalidInput()
     if (
       title.length < 4 ||
       description.length < 4 ||
@@ -611,8 +619,8 @@ export async function handleSocialApi(
       `INSERT INTO event_submissions
          (id, user_id, title, description, category, mode, city, venue, lat, lng,
           event_date, start_time, end_time, host, group_name, group_number, group_link,
-          character_tag, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+          character_tag, status, created_at, cover_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
     )
       .bind(
         id,
@@ -634,6 +642,7 @@ export async function handleSocialApi(
         groupLink || null,
         characterTag,
         new Date().toISOString(),
+        coverUrl || null,
       )
       .run()
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
@@ -648,11 +657,14 @@ export async function handleSocialApi(
       body?: unknown
       category?: unknown
       characters?: unknown
+      images?: unknown
     }>(request)
     const title = clean(payload?.title, 80)
     const body = clean(payload?.body, 2000)
     const category = clean(payload?.category, 20) || '同人'
     const characterTag = resolveCharacterTag(payload?.characters)
+    const images = cleanMediaUrls(payload?.images, env, 9)
+    if (images === null) return invalidInput()
     if (
       title.length < 4 ||
       body.length < 4 ||
@@ -664,10 +676,21 @@ export async function handleSocialApi(
 
     const id = crypto.randomUUID()
     await env.DB.prepare(
-      `INSERT INTO news_submissions (id, user_id, category, title, body, character_tag, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      `INSERT INTO news_submissions
+         (id, user_id, category, title, body, character_tag, status, created_at, images, cover_url)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
     )
-      .bind(id, user.id, category, title, body, characterTag, new Date().toISOString())
+      .bind(
+        id,
+        user.id,
+        category,
+        title,
+        body,
+        characterTag,
+        new Date().toISOString(),
+        JSON.stringify(images),
+        images[0] ?? null,
+      )
       .run()
     return json({ ok: true, id, status: 'pending' }, { status: 201 })
   }

@@ -64,6 +64,7 @@ function EventCard({
       className={`event-card event-card--${variant}`}
       href={`#event/${encodeURIComponent(event.id)}`}
     >
+      {event.cover_url && <img className="event-cover" src={event.cover_url} alt="" />}
       <span className="event-side">
         <span className="event-side-big">
           {variant === 'timeline' ? pad2(day) : event.start_time || '--:--'}
@@ -148,6 +149,14 @@ export function ActivitiesPage() {
         key={date}
         type="button"
         aria-pressed={date === calendar.selectedDate}
+        aria-label={`${calendar.month + 1}月${day}日${dayEvents.length > 0 ? `，${dayEvents.length} 场活动` : ''}`}
+        title={
+          dayEvents.length > 0
+            ? dayEvents
+                .map((event) => `${event.title}${event.city || event.venue ? ` · ${[event.city, event.venue].filter(Boolean).join(' ')}` : ''}`)
+                .join('\n')
+            : undefined
+        }
         onClick={() => setCalendar((current) => ({ ...current, selectedDate: date }))}
       >
         <span className="cal-num">{day}</span>
@@ -304,6 +313,40 @@ export function ActivitiesPage() {
               ))}
             </div>
             <div className="cal-grid">{cells}</div>
+            {monthEvents.length > 0 && (
+              <div className="calendar-month-agenda">
+                <div className="calendar-month-agenda-head">
+                  <span>本月活动</span>
+                  <span>{monthEvents.length} 场</span>
+                </div>
+                <div className="calendar-agenda-list">
+                  {monthEvents.map((event) => (
+                    <button
+                      key={event.id}
+                      type="button"
+                      className={`calendar-agenda-item${event.event_date === calendar.selectedDate ? ' is-selected' : ''}`}
+                      onClick={() =>
+                        setCalendar((current) => ({ ...current, selectedDate: event.event_date }))
+                      }
+                    >
+                      <span className="calendar-agenda-date">
+                        <b>{event.event_date.slice(8, 10)}</b>
+                        <small>{weekdayShort(event.event_date)}</small>
+                      </span>
+                      <span className="calendar-agenda-main">
+                        <strong>{event.title}</strong>
+                        <small>
+                          {event.mode === 'online'
+                            ? '线上'
+                            : [event.city, event.venue].filter(Boolean).join(' · ') || '地点待定'}
+                        </small>
+                      </span>
+                      <Icon name="chevron" size={14} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="day-section" aria-label="当日活动">

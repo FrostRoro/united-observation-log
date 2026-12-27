@@ -221,7 +221,12 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
 
       {state.status === 'ready' && (
         <>
-          <article className={`event-hero event-hero--${state.item.mode}`}>
+          <article
+            className={`event-hero event-hero--${state.item.mode}${state.item.cover_url ? ' event-hero--with-cover' : ''}`}
+          >
+            {state.item.cover_url && (
+              <img className="event-hero-cover" src={state.item.cover_url} alt="" />
+            )}
             <span className="event-hero-ring event-hero-ring--one" aria-hidden="true" />
             <span className="event-hero-ring event-hero-ring--two" aria-hidden="true" />
             <p className="page-eyebrow">EVENT FILE</p>

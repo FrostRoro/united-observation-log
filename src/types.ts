@@ -38,6 +38,7 @@ export interface EventItem {
   group_number?: string | null
   group_link?: string | null
   character_tag?: string
+  cover_url?: string | null
   checkedIn?: boolean
 }
 
@@ -66,6 +67,8 @@ export interface NewsItem {
   pinned: number
   published_at: string
   character_tag?: string
+  cover_url?: string | null
+  images?: string
 }
 
 export interface NewsDetail extends NewsItem {
@@ -108,6 +111,7 @@ export interface HallItem {
   protagonistNote: string
   eventTitle: string
   eventDate: string
+  imageUrl?: string | null
   createdAt?: string
   ratingCount?: number
   ratingAverage?: number | null
@@ -135,6 +139,7 @@ export interface HallSummary {
 }
 
 export interface MomentDetail extends HallSummary {
+  imageUrl?: string | null
   detail: string
   protagonist: string
   protagonistNote: string

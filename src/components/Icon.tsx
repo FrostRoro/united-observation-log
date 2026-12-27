@@ -18,6 +18,7 @@ export type IconName =
   | 'edit'
   | 'back'
   | 'list'
+  | 'menu'
   | 'chevron'
   | 'clock'
   | 'pin'
@@ -109,6 +110,11 @@ const icons: Record<IconName, ReactNode> = {
     <>
       <path d="M14.5 5.5L8 12l6.5 6.5" />
       <path d="M8 12h11" />
+    </>
+  ),
+  menu: (
+    <>
+      <path d="M5 8h14M5 12h14M5 16h14" />
     </>
   ),
   list: (

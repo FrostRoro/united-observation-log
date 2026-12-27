@@ -26,7 +26,7 @@ import { CHARACTERS, resolveCharacterTag } from './characters'
 import type { Env } from './env'
 import { json, readJson } from './http'
 import { canManageContent, handleContentApi } from './content'
-import { handleMediaApi } from './media'
+import { cleanMediaUrl, cleanMediaUrls, handleMediaApi } from './media'
 import { computeDeityScore } from './score'
 import { handleSocialApi } from './social'
 import { recentShanghaiDates, shanghaiDate } from './traffic'
@@ -441,7 +441,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       const mode = body.mode === 'online' ? 'online' : body.mode === 'offline' ? 'offline' : null
       const eventDate = cleanText(body.eventDate, 10)
       const characterTag = resolveCharacterTag(body.characters)
-      if (!title || !category || !mode || !isIsoDate(eventDate) || !characterTag) {
+      const coverUrl = cleanMediaUrl(body.coverUrl, env)
+      if (!title || !category || !mode || !isIsoDate(eventDate) || !characterTag || coverUrl === null) {
         return invalidInput()
       }
 
@@ -455,8 +456,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         `INSERT INTO events
            (id, title, description, category, mode, city, venue, lat, lng, event_date,
             start_time, end_time, timezone, host, attendees, published, created_at, updated_at,
-            character_tag, author_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+            character_tag, author_id, cover_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
       )
         .bind(
           id,
@@ -478,6 +479,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           characterTag,
           guard.user.id,
+          coverUrl || null,
         )
         .run()
       if (primaryLat !== null && primaryLng !== null) {
@@ -664,14 +666,16 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       const section = body.section === 'community' ? 'community' : body.section === 'activity' ? 'activity' : null
       const title = cleanText(body.title, 160)
       const characterTag = resolveCharacterTag(body.characters)
-      if (!section || !title || !characterTag) return invalidInput()
+      const coverUrl = cleanMediaUrl(body.coverUrl, env)
+      const images = cleanMediaUrls(body.images, env, 9)
+      if (!section || !title || !characterTag || coverUrl === null || images === null) return invalidInput()
 
       const id = crypto.randomUUID()
       const now = new Date().toISOString()
       await env.DB.prepare(
         `INSERT INTO news_posts
-           (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?)`,
+           (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id, cover_url, images)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?)`,
       )
         .bind(
           id,
@@ -688,6 +692,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           characterTag,
           guard.user.id,
+          coverUrl || null,
+          JSON.stringify(images),
         )
         .run()
       const item = await env.DB.prepare('SELECT * FROM news_posts WHERE id = ?').bind(id).first()
@@ -758,6 +764,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           protagonist_user_id: string | null
           protagonist_name: string
           protagonists: string
+          image_url: string | null
         }>()
       if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
       if (submission.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
@@ -795,8 +802,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         const statements = [
           env.DB.prepare(
             `INSERT INTO moment_entries
-               (id, event_id, author_id, title, detail, protagonist, protagonist_note, protagonist_user_id, tag, score, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 0, 'published', ?, ?)`,
+               (id, event_id, author_id, title, detail, protagonist, protagonist_note, protagonist_user_id, tag, score, status, created_at, updated_at, image_url)
+             VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 0, 'published', ?, ?, ?)`,
           ).bind(
             entryId,
             submission.event_id,
@@ -808,6 +815,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
             submission.tag,
             now,
             now,
+            submission.image_url,
           ),
         ]
         for (const protagonist of submittedProtagonists) {
@@ -866,6 +874,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           group_number: string | null
           group_link: string | null
           character_tag: string
+          cover_url: string | null
           status: string
         }>()
       if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
@@ -881,8 +890,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
                (id, title, description, category, mode, city, venue, lat, lng,
                 event_date, start_time, end_time, timezone, host, attendees,
                 published, created_at, updated_at, group_name, group_number, group_link, character_tag,
-                author_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?)`,
+                author_id, cover_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).bind(
             eventId,
             submission.title,
@@ -904,6 +913,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
             submission.group_link,
             submission.character_tag,
             submission.user_id,
+            submission.cover_url,
           ),
         ]
         if (
@@ -955,16 +965,32 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
         body: string
         status: string
         character_tag: string
+        cover_url: string | null
+        images: string
       }>()
     if (!submission) return json({ ok: false, error: 'not_found' }, { status: 404 })
     if (submission.status !== 'pending') return json({ ok: false, error: 'already_reviewed' }, { status: 409 })
 
     if (action === 'approve') {
+      let images = '[]'
+      try {
+        const parsed = JSON.parse(submission.images || '[]')
+        if (Array.isArray(parsed)) images = JSON.stringify(parsed.filter((item) => typeof item === 'string'))
+      } catch {
+        images = '[]'
+      }
+      let coverUrl = submission.cover_url
+      try {
+        const parsed = JSON.parse(images) as string[]
+        if (!coverUrl && parsed.length > 0) coverUrl = parsed[0]
+      } catch {
+        // keep stored empty value
+      }
       await env.DB.batch([
         env.DB.prepare(
           `INSERT INTO news_posts
-             (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id)
-           VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?, ?, ?)`,
+             (id, section, category, title, excerpt, body, source, official, pinned, status, published_at, created_at, updated_at, character_tag, author_id, cover_url, images)
+           VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           crypto.randomUUID(),
           submission.category,
@@ -976,6 +1002,8 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
           now,
           submission.character_tag,
           submission.user_id,
+          coverUrl,
+          images,
         ),
         env.DB.prepare(
           `UPDATE news_submissions SET status = 'approved', reviewed_at = ?, reviewed_by = ?, review_note = ?
@@ -1193,7 +1221,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const item = await env.DB.prepare(
       `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
               start_time, end_time, timezone, host, attendees,
-              group_name, group_number, group_link, character_tag, author_id, created_at, updated_at
+              group_name, group_number, group_link, character_tag, author_id, cover_url, created_at, updated_at
          FROM events
         WHERE id = ? AND published = 1`,
     )
@@ -1312,7 +1340,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
     const id = decodeURIComponent(newsMatch[1])
     const item = await env.DB.prepare(
       `SELECT id, section, category, title, excerpt, body, source, official, pinned,
-              status, published_at, created_at, updated_at, character_tag, author_id
+              status, published_at, created_at, updated_at, character_tag, author_id, cover_url, images
          FROM news_posts
         WHERE id = ? AND status = 'published'`,
     )
@@ -1334,7 +1362,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
   if (url.pathname === '/api/v1/news') {
     const section = url.searchParams.get('section') === 'community' ? 'community' : 'activity'
     const result = await env.DB.prepare(
-      `SELECT id, section, category, title, excerpt, source, official, pinned, published_at, character_tag
+      `SELECT id, section, category, title, excerpt, source, official, pinned, published_at, character_tag, cover_url
          FROM news_posts
         WHERE status = 'published' AND section = ?
         ORDER BY pinned DESC, published_at DESC
@@ -1353,6 +1381,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       `SELECT m.id, m.event_id AS eventId, m.title, m.detail, m.tag, m.score,
               m.protagonist, m.protagonist_note AS protagonistNote,
               m.protagonist_user_id AS protagonistUserId, m.author_id AS authorId,
+              m.image_url AS imageUrl,
               pu.id AS protagonistUid, pu.display_name AS protagonistDisplayName,
               m.created_at AS createdAt,
               e.title AS eventTitle, e.event_date AS eventDate, e.mode AS eventMode,
@@ -1448,6 +1477,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
       env.DB.prepare(
         `SELECT m.id, m.event_id AS eventId, m.title, m.tag,
                 m.protagonist, m.protagonist_note AS protagonistNote,
+                m.image_url AS imageUrl,
                 m.created_at AS createdAt,
                 e.title AS eventTitle, e.event_date AS eventDate,
                 (SELECT COUNT(*) FROM ratings r WHERE r.entry_id = m.id) AS ratingCount,

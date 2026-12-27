@@ -42,6 +42,30 @@ function extensionForType(contentType: ImageContentType): string {
   return 'jpg'
 }
 
+export function cleanMediaUrl(value: unknown, env: Env): string | null {
+  if (value === undefined || value === null || value === '') return ''
+  if (typeof value !== 'string') return null
+  const raw = value.trim()
+  if (raw.length > 500) return null
+  if (raw.startsWith('/api/v1/media/')) return raw
+  const origin = env.MEDIA_PUBLIC_ORIGIN?.replace(/\/+$/, '')
+  if (origin && raw.startsWith(`${origin}/media/`)) return raw
+  return null
+}
+
+export function cleanMediaUrls(value: unknown, env: Env, max: number): string[] | null {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) return null
+  if (value.length > max) return null
+  const urls: string[] = []
+  for (const item of value) {
+    const cleaned = cleanMediaUrl(item, env)
+    if (cleaned === null || cleaned === '') return null
+    urls.push(cleaned)
+  }
+  return urls
+}
+
 export async function handleMediaApi(
   request: Request,
   env: Env,

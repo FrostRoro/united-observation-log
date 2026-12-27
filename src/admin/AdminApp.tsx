@@ -3,6 +3,7 @@ import '../App.css'
 import './admin.css'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { Icon } from '../components/Icon'
+import { ImageUploadField } from '../components/ImageUploadField'
 import { PLACE_SEARCH_HINT, PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
 import { APP_VERSION } from '../lib/version'
@@ -282,6 +283,7 @@ interface EventFormState {
   host: string
   description: string
   characters: string[]
+  coverUrl: string
 }
 
 const emptyEvent: EventFormState = {
@@ -298,6 +300,7 @@ const emptyEvent: EventFormState = {
   host: '',
   description: '',
   characters: [],
+  coverUrl: '',
 }
 
 function EventsSection() {
@@ -352,6 +355,15 @@ function EventsSection() {
               required
             />
           </label>
+          <div className="admin-field-wide">
+            <ImageUploadField
+              value={form.coverUrl ? [form.coverUrl] : []}
+              onChange={(next) => update('coverUrl', next[0] ?? '')}
+              max={1}
+              label="活动封面"
+              buttonText="上传封面"
+            />
+          </div>
           <label className="field">
             <span>类型</span>
             <select
@@ -852,6 +864,7 @@ interface NewsFormState {
   official: boolean
   pinned: boolean
   characters: string[]
+  coverUrl: string
 }
 
 const emptyNews: NewsFormState = {
@@ -864,6 +877,7 @@ const emptyNews: NewsFormState = {
   official: false,
   pinned: false,
   characters: [],
+  coverUrl: '',
 }
 
 function NewsSection() {
@@ -925,6 +939,15 @@ function NewsSection() {
               required
             />
           </label>
+          <div className="admin-field-wide">
+            <ImageUploadField
+              value={form.coverUrl ? [form.coverUrl] : []}
+              onChange={(next) => update('coverUrl', next[0] ?? '')}
+              max={1}
+              label="资讯封面"
+              buttonText="上传封面"
+            />
+          </div>
           <label className="field admin-field-wide">
             <span>摘要</span>
             <input value={form.excerpt} onChange={(event) => update('excerpt', event.target.value)} />

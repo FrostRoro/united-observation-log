@@ -11,6 +11,16 @@ type NewsState =
   | { status: 'not_found' }
   | { status: 'error' }
 
+function parseImages(raw?: string): string[] {
+  if (!raw) return []
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 export function NewsDetailPage({ newsId }: { newsId: string }) {
   const [state, setState] = useState<NewsState>({ status: 'loading' })
   const [editOpen, setEditOpen] = useState(false)
@@ -110,7 +120,17 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
             <span>{state.item.source || '联合观测日志'}</span>
             <span>{state.item.published_at.slice(0, 10)}</span>
           </div>
+          {state.item.section === 'activity' && state.item.cover_url && (
+            <img className="news-article-cover" src={state.item.cover_url} alt="" />
+          )}
           <p className="news-article-body">{state.item.body || state.item.excerpt}</p>
+          {state.item.section === 'community' && parseImages(state.item.images).length > 0 && (
+            <div className="friend-image-grid">
+              {parseImages(state.item.images).map((url, index) => (
+                <img key={`${url}-${index}`} src={url} alt="" loading="lazy" />
+              ))}
+            </div>
+          )}
         </article>
       )}
 

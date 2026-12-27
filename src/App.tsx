@@ -16,7 +16,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import type { TabKey } from './types'
 
 const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
-  { key: 'map', label: '地图', icon: 'map' },
+  { key: 'map', label: '活动', icon: 'map' },
   { key: 'hall', label: '神人榜', icon: 'spark' },
   { key: 'news', label: '资讯', icon: 'news' },
   { key: 'community', label: '动态', icon: 'send' },
@@ -55,6 +55,7 @@ function parseRoute(): Route {
 
 function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute())
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const { theme, toggleTheme } = useTheme()
 
   useEffect(() => {
@@ -62,6 +63,15 @@ function App() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen])
 
   useEffect(() => {
     const path = window.location.hash || '#map'
@@ -100,8 +110,39 @@ function App() {
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
           </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="打开侧边菜单"
+            title="打开侧边菜单"
+            aria-expanded={drawerOpen}
+          >
+            <Icon name="menu" size={17} />
+          </button>
         </div>
       </header>
+
+      <div
+        className={`side-drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
+        role="presentation"
+        onClick={() => setDrawerOpen(false)}
+      />
+      <aside
+        className={`side-drawer${drawerOpen ? ' is-open' : ''}`}
+        aria-label="侧边菜单"
+        aria-hidden={!drawerOpen}
+      >
+        <button
+          type="button"
+          className="icon-button side-drawer-close"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="关闭侧边菜单"
+        >
+          <Icon name="close" size={17} />
+        </button>
+        <div className="side-drawer-body" />
+      </aside>
 
       <main
         className={`app-main${
