@@ -26,6 +26,13 @@ export default defineConfig(({ mode }) => {
         MEDIA: bindings.r2({
           name: isProduction ? 'unitedobs-media' : 'unitedobs-media-staging',
         }),
+        MEDIA_PUBLIC_ORIGIN: bindings.text(
+          isProduction
+            ? 'https://img.unitedobs.com'
+            : mode === 'staging'
+              ? 'https://img-staging.unitedobs.com'
+              : '',
+        ),
         RESEND_API_KEY: bindings.secret(),
         APP_ORIGIN: bindings.text(
           isProduction

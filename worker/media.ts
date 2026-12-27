@@ -92,7 +92,10 @@ export async function handleMediaApi(
     const media = env.MEDIA
     if (media) {
       await media.put(key, bytes, {
-        httpMetadata: { contentType: detected },
+        httpMetadata: {
+          contentType: detected,
+          cacheControl: 'public, max-age=31536000, immutable',
+        },
       })
     } else if (env.MEDIA_KV) {
       await env.MEDIA_KV.put(key, bytes, { metadata: { contentType: detected } })
@@ -117,10 +120,11 @@ export async function handleMediaApi(
       throw error
     }
 
+    const publicOrigin = env.MEDIA_PUBLIC_ORIGIN?.replace(/\/+$/, '')
     return json({
       ok: true,
       id,
-      url: `/api/v1/media/${id}`,
+      url: media && publicOrigin ? `${publicOrigin}/${key}` : `/api/v1/media/${id}`,
       contentType: detected,
       size: bytes.length,
     })
