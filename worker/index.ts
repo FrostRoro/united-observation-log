@@ -1326,7 +1326,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
   if (url.pathname === '/api/v1/events') {
     const result = await env.DB.prepare(
       `SELECT id, title, description, category, mode, city, venue, lat, lng, event_date,
-              start_time, end_time, timezone, host, attendees, character_tag
+              start_time, end_time, timezone, host, attendees, character_tag, cover_url
          FROM events
         WHERE published = 1
         ORDER BY event_date ASC, start_time ASC`,
@@ -1535,6 +1535,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
         protagonistNote: value.protagonistNote,
         eventTitle: value.eventTitle,
         eventDate: value.eventDate,
+        imageUrl: value.imageUrl ?? null,
         createdAt: String(value.createdAt ?? ''),
         score: computeDeityScore({
           ratingAverage,
