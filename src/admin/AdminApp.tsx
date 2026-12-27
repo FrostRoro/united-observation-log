@@ -1215,6 +1215,7 @@ function ReviewSection() {
                     {item.start_time && ` · ${item.start_time}${item.end_time ? `–${item.end_time}` : ''}`}
                   </p>
                   <p className="admin-review-body">{item.description}</p>
+                  {item.cover_url && <img className="admin-review-image" src={item.cover_url} alt="" />}
                   {item.group_name && (
                     <p>
                       活动群：{item.group_name} · {item.group_number || '未填群号'}
@@ -1258,6 +1259,7 @@ function ReviewSection() {
                     {item.userName} · {item.eventTitle} · 神人 {protagonistNames(item)}
                   </p>
                   <p className="admin-review-body">{item.body}</p>
+                  {item.image_url && <img className="admin-review-image" src={item.image_url} alt="" />}
                 </div>
                 <div className="admin-review-actions">
                   <button
@@ -1296,6 +1298,7 @@ function ReviewSection() {
                     {item.userName} · {item.category} · 角色 {item.character_tag || '综合'}
                   </p>
                   <p className="admin-review-body">{item.body}</p>
+                  {item.cover_url && <img className="admin-review-image" src={item.cover_url} alt="" />}
                 </div>
                 <div className="admin-review-actions">
                   <button

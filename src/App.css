@@ -5333,8 +5333,14 @@
   overflow-y: auto;
 }
 
-@media (max-width: 899px) {
-  .side-drawer {
-    width: min(86vw, 480px);
-  }
+
+.admin-review-image {
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin-top: 10px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--chip-bg);
 }

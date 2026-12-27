@@ -705,7 +705,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
   if (path === '/api/v1/admin/submissions' && request.method === 'GET') {
     const momentResult = await env.DB.prepare(
       `SELECT ms.id, ms.user_id, ms.event_id, ms.title, ms.body, ms.tag, ms.anonymous, ms.status,
-              ms.protagonist_user_id, ms.protagonist_name, ms.protagonists,
+              ms.protagonist_user_id, ms.protagonist_name, ms.protagonists, ms.image_url,
               ms.created_at, e.title AS eventTitle, u.display_name AS userName
          FROM moment_submissions ms
          JOIN events e ON e.id = ms.event_id
@@ -715,7 +715,7 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
     ).all()
     const newsResult = await env.DB.prepare(
       `SELECT ns.id, ns.user_id, ns.category, ns.title, ns.body, ns.status, ns.character_tag,
-              ns.created_at, u.display_name AS userName
+              ns.cover_url, ns.images, ns.created_at, u.display_name AS userName
          FROM news_submissions ns
          JOIN users u ON u.id = ns.user_id
         WHERE ns.status = 'pending'

@@ -280,6 +280,7 @@ export interface MomentSubmissionItem {
   protagonist_user_id?: string | null
   protagonist_name?: string
   protagonists?: string
+  image_url?: string | null
   created_at: string
   eventTitle: string
   userName: string
@@ -293,6 +294,8 @@ export interface NewsSubmissionItem {
   body: string
   status: string
   character_tag?: string
+  cover_url?: string | null
+  images?: string
   created_at: string
   userName: string
 }
@@ -316,6 +319,7 @@ export interface EventSubmissionItem {
   group_number: string | null
   group_link: string | null
   character_tag?: string
+  cover_url?: string | null
   status: string
   created_at: string
   userName: string
