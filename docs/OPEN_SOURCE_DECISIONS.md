@@ -13,5 +13,6 @@
 - 采用理由：直接支持 `maxSizeMB`，有 Web Worker 和 EXIF 处理，代码改动小；`compressorjs`/`pica` 需要额外实现目标文件大小循环。
 - 迁移范围：`ImageUploadField` 在调用 `apiUploadImage` 前压缩；输入上限 10MB，目标约 1MB，安全上限 2MB；服务端同步收紧到 2MB。
 - 验证方式：生成大尺寸高体积图片，在浏览器端上传，检查压缩后大小和上传结果。
+- 实测结果：10.4MB、5000×3500 的 JPEG，在 staging 页面经 Web Worker 压缩为 3314×2319、886KB 的 WebP，保持宽高比；随后正常上传到 R2 并通过自定义域名访问。
 - 许可证与合规备注：MIT；保留服务端文件头和类型校验；压缩不替代内容审核。
 
