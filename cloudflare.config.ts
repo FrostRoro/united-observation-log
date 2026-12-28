@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
           isProduction
             ? '0x4AAAAAAHF7K-kRgJHpg8xr'
             : mode === 'staging'
-              ? '0x4AAAAAAHF7LJtEM00TTCD5'
+              ? '1x00000000000000000000AA'
               : '1x00000000000000000000AA',
         ),
         TURNSTILE_SECRET_KEY:
