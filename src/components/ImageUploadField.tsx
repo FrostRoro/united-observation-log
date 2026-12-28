@@ -67,6 +67,7 @@ export function ImageUploadField({
   targetBytes,
   maxOutputBytes = MAX_OUTPUT_IMAGE_BYTES,
   maxWidthOrHeight,
+  onBusyChange,
 }: {
   value: string[]
   onChange: (next: string[]) => void
@@ -82,6 +83,7 @@ export function ImageUploadField({
   targetBytes?: number
   maxOutputBytes?: number
   maxWidthOrHeight?: number
+  onBusyChange?: (busy: boolean) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -96,6 +98,10 @@ export function ImageUploadField({
     [cropSource],
   )
 
+  useEffect(() => {
+    onBusyChange?.(busy || cropBusy || Boolean(cropSource))
+  }, [busy, cropBusy, cropSource, onBusyChange])
+
   const closeCrop = () => {
     if (cropBusy) return
     setCropSource((current) => {
@@ -108,7 +114,7 @@ export function ImageUploadField({
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (files.length === 0) return
-    if (value.length + files.length > max) {
+    if (max > 1 && value.length + files.length > max) {
       setError(`最多上传 ${max} 张图片。`)
       return
     }
@@ -153,7 +159,7 @@ export function ImageUploadField({
         const result = await apiUploadImage(compressed)
         uploaded.push(result.url)
       }
-      onChange([...value, ...uploaded])
+      onChange(max === 1 ? uploaded.slice(0, 1) : [...value, ...uploaded])
     } catch (uploadErrorValue) {
       setError(
         uploadErrorValue instanceof ImageCompressionError
@@ -177,7 +183,7 @@ export function ImageUploadField({
         maxWidthOrHeight,
       })
       const result = await apiUploadImage(compressed)
-      onChange([...value, result.url])
+      onChange(max === 1 ? [result.url] : [...value, result.url])
       URL.revokeObjectURL(cropSource.url)
       setCropSource(null)
     } catch (cropError) {
@@ -220,14 +226,14 @@ export function ImageUploadField({
         type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple={max > 1}
-        disabled={busy || cropBusy || Boolean(cropSource) || value.length >= max}
+        disabled={busy || cropBusy || Boolean(cropSource) || (max > 1 && value.length >= max)}
         onChange={(event) => void chooseFiles(event)}
       />
       <button
         type="button"
         className="secondary-button image-upload-button"
         onClick={() => inputRef.current?.click()}
-        disabled={busy || cropBusy || Boolean(cropSource) || value.length >= max}
+        disabled={busy || cropBusy || Boolean(cropSource) || (max > 1 && value.length >= max)}
       >
         <Icon name="plus" size={14} />
         {busy ? '正在处理…' : buttonText}

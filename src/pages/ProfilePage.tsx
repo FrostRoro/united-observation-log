@@ -70,6 +70,7 @@ export function ProfilePage() {
   } | null>(null)
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
+  const [avatarUploading, setAvatarUploading] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState<'wechat' | 'alipay' | null>(null)
   const [stats, setStats] = useState<MyStats | null>(null)
@@ -866,14 +867,19 @@ export function ProfilePage() {
                 targetBytes={500 * 1024}
                 maxOutputBytes={500 * 1024}
                 maxWidthOrHeight={1024}
+                onBusyChange={setAvatarUploading}
               />
               {error && <p className="form-error">{error}</p>}
               <div className="sheet-actions">
                 <button type="button" className="secondary-button" onClick={closeEdit} disabled={busy}>
                   取消
                 </button>
-                <button className="primary-button" type="submit" disabled={busy}>
-                  {busy ? '请稍候…' : '保存'}
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={busy || avatarUploading}
+                >
+                  {busy || avatarUploading ? '请稍候…' : '保存'}
                 </button>
               </div>
             </form>
