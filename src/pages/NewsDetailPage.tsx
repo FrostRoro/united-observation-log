@@ -11,6 +11,13 @@ type NewsState =
   | { status: 'not_found' }
   | { status: 'error' }
 
+function communityAuthorLabel(item: NewsDetail): string {
+  if (!item.author_id) return '匿名观测者'
+  const name = item.authorDisplayName || '观测者'
+  const uid = `#${item.author_id}`
+  return name.endsWith(uid) ? name : `${name}${uid}`
+}
+
 function parseImages(raw?: string): string[] {
   if (!raw) return []
   try {
@@ -110,16 +117,43 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
 
       {state.status === 'ready' && (
         <article className="news-article">
-          <p className="page-eyebrow">
-            {state.item.section === 'activity' ? 'OFFICIAL BULLETIN' : 'COMMUNITY POST'}
-          </p>
-          <h1>{state.item.title}</h1>
-          <div className="news-article-meta">
-            <span className="chip">{state.item.category}</span>
-            <span className="chip">{state.item.character_tag || '综合'}</span>
-            <span>{state.item.source || '联合观测日志'}</span>
-            <span>{state.item.published_at.slice(0, 10)}</span>
-          </div>
+          {state.item.section === 'activity' ? (
+            <>
+              <p className="page-eyebrow">OFFICIAL BULLETIN</p>
+              <h1>{state.item.title}</h1>
+              <div className="news-article-meta">
+                <span className="chip">{state.item.category}</span>
+                <span className="chip">{state.item.character_tag || '综合'}</span>
+                <span>{state.item.source || '联合观测日志'}</span>
+                <span>{state.item.published_at.slice(0, 10)}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="community-post-author">
+                {state.item.authorAvatarUrl ? (
+                  <img
+                    className="profile-avatar profile-avatar--small profile-avatar--image"
+                    src={state.item.authorAvatarUrl}
+                    alt=""
+                  />
+                ) : (
+                  <div className="profile-avatar profile-avatar--small" aria-hidden="true">
+                    <Icon name="user" size={18} />
+                  </div>
+                )}
+                <div>
+                  <strong>{communityAuthorLabel(state.item)}</strong>
+                  <span>{state.item.published_at.slice(0, 10)}</span>
+                </div>
+              </div>
+              <h1>{state.item.title}</h1>
+              <div className="news-article-meta">
+                <span className="chip">{state.item.category}</span>
+                <span className="chip">{state.item.character_tag || '综合'}</span>
+              </div>
+            </>
+          )}
           {state.item.section === 'activity' && state.item.cover_url && (
             <img className="news-article-cover" src={state.item.cover_url} alt="" />
           )}

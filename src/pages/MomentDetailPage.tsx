@@ -16,12 +16,7 @@ function dateLabel(value: string): string {
   return value.slice(0, 10).replaceAll('-', '.')
 }
 
-function authorLabel(item: MomentDetail): string {
-  if (!item.authorId) return '匿名观测者'
-  const name = item.authorDisplayName || '观测者'
-  const uid = `#${item.authorId}`
-  return name.endsWith(uid) ? name : `${name}${uid}`
-}
+
 
 export function MomentDetailPage({ momentId }: { momentId: string }) {
   const [state, setState] = useState<MomentState>({ status: 'loading' })
@@ -264,27 +259,6 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             </div>
             <h1>{state.item.title}</h1>
           </article>
-
-          <section className="moment-section moment-section--card">
-            <h2>发布者</h2>
-            <div className="moment-protagonist">
-              {state.item.authorAvatarUrl ? (
-                <img
-                  className="profile-avatar profile-avatar--small profile-avatar--image"
-                  src={state.item.authorAvatarUrl}
-                  alt=""
-                />
-              ) : (
-                <div className="profile-avatar profile-avatar--small" aria-hidden="true">
-                  <Icon name="user" size={18} />
-                </div>
-              )}
-              <div>
-                <strong>{authorLabel(state.item)}</strong>
-                <p>发布于 {dateLabel(state.item.createdAt)}</p>
-              </div>
-            </div>
-          </section>
 
           <section className="moment-section moment-section--card">
             <div className="moment-section-head">

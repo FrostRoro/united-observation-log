@@ -73,6 +73,9 @@ export interface NewsItem {
 
 export interface NewsDetail extends NewsItem {
   body: string
+  author_id?: string | null
+  authorDisplayName?: string | null
+  authorAvatarUrl?: string | null
 }
 
 export interface EventInteractionData {
@@ -145,9 +148,6 @@ export interface MomentDetail extends HallSummary {
   protagonist: string
   protagonistNote: string
   protagonists?: MomentProtagonist[]
-  authorId?: string | null
-  authorDisplayName?: string | null
-  authorAvatarUrl?: string | null
   createdAt: string
   eventId: string
   eventMode: 'online' | 'offline'

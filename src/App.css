@@ -4004,6 +4004,26 @@
   white-space: pre-wrap;
 }
 
+.community-post-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.community-post-author strong {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.community-post-author span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .online-station-page {
   max-width: 900px;
 }

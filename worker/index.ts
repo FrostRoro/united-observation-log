@@ -1379,10 +1379,10 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
   if (newsMatch) {
     const id = decodeURIComponent(newsMatch[1])
     const item = await env.DB.prepare(
-      `SELECT id, section, category, title, excerpt, body, source, official, pinned,
-              status, published_at, created_at, updated_at, character_tag, author_id, cover_url, images
-         FROM news_posts
-        WHERE id = ? AND status = 'published'`,
+      `SELECT n.*, u.display_name AS authorDisplayName, u.avatar_url AS authorAvatarUrl
+         FROM news_posts n
+         LEFT JOIN users u ON u.id = n.author_id
+        WHERE n.id = ? AND n.status = 'published'`,
     )
       .bind(id)
       .first()
@@ -1422,7 +1422,6 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
               m.protagonist, m.protagonist_note AS protagonistNote,
               m.protagonist_user_id AS protagonistUserId, m.author_id AS authorId,
               m.image_url AS imageUrl,
-              au.display_name AS authorDisplayName, au.avatar_url AS authorAvatarUrl,
               pu.id AS protagonistUid, pu.display_name AS protagonistDisplayName,
               m.created_at AS createdAt,
               e.title AS eventTitle, e.event_date AS eventDate, e.mode AS eventMode,
@@ -1431,7 +1430,6 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
          FROM moment_entries m
          JOIN events e ON e.id = m.event_id
          LEFT JOIN users pu ON pu.id = m.protagonist_user_id
-         LEFT JOIN users au ON au.id = m.author_id
         WHERE m.id = ? AND m.status = 'published'`,
     )
       .bind(id)
