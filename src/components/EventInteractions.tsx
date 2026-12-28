@@ -106,7 +106,7 @@ export function EventInteractions({ eventId }: { eventId: string }) {
       )
       update(payload)
     } catch (errorValue) {
-      showError(errorValue, '表情没有保存成功，请稍后再试。')
+      showError(errorValue, '态度没有保存成功，请稍后再试。')
     } finally {
       setBusy(false)
     }
@@ -195,8 +195,8 @@ export function EventInteractions({ eventId }: { eventId: string }) {
           </div>
 
           <div className="event-emoji-row">
-            <span className="event-emoji-label">贴表情</span>
-            <div className="emoji-quick" role="group" aria-label="贴表情">
+            <span className="event-emoji-label">态度</span>
+            <div className="emoji-quick" role="group" aria-label="态度">
               {EVENT_EMOJIS.map((emoji) => {
                 const count = data.emojiCounts[emoji] ?? 0
                 const active = data.myEmojis.includes(emoji)
@@ -219,7 +219,7 @@ export function EventInteractions({ eventId }: { eventId: string }) {
           </div>
           {!viewer && (
             <p className="login-hint">
-              登录后才能评分和贴表情。<a href="#profile">去登录</a>
+              登录后才能评分和选择态度。<a href="#profile">去登录</a>
             </p>
           )}
           {error && (

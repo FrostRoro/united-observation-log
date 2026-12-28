@@ -59,10 +59,10 @@ export function EmojiBar({
       setPickerOpen(false)
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError('登录后才能贴表情。')
+        setError('登录后才能选择态度。')
         setErrorIsAuth(true)
       } else {
-        setError('表情没有保存成功，请稍后再试。')
+        setError('态度没有保存成功，请稍后再试。')
       }
     } finally {
       setBusy(false)
@@ -71,7 +71,7 @@ export function EmojiBar({
 
   return (
     <div className="emoji-bar">
-      <div className="emoji-quick" role="group" aria-label="贴表情">
+      <div className="emoji-quick" role="group" aria-label="态度">
         {topEmojis.map((emoji) => {
           const count = emojiCounts[emoji] ?? 0
           const active = myEmojis.includes(emoji)
@@ -94,7 +94,7 @@ export function EmojiBar({
           type="button"
           className="emoji-plus"
           onClick={() => setPickerOpen((current) => !current)}
-          aria-label="选择其他表情"
+          aria-label="选择其他态度"
           aria-expanded={pickerOpen}
         >
           <Icon name="plus" size={15} />
@@ -102,7 +102,7 @@ export function EmojiBar({
       </div>
 
       {pickerOpen && (
-        <div className="emoji-picker" role="group" aria-label="选择其他表情">
+        <div className="emoji-picker" role="group" aria-label="选择其他态度">
           {emojiOptions.map((emoji) => {
             const active = myEmojis.includes(emoji)
             return (

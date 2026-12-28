@@ -9,7 +9,7 @@ export interface DeityScoreInput {
  * 神人指数（满分 100）：
  * - 用户评分均值：50 分，按 avg / 5 折算；
  * - 评分人数：20 分，20 人封顶，每人 1 分；
- * - 贴表情数量：20 分，30 个封顶；
+ * - 态度数量：20 分，30 个封顶；
  * - 评论数量：10 分，10 条封顶。
  */
 export function computeDeityScore({

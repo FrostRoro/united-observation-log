@@ -5712,3 +5712,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Hall card text rhythm */
+.hall-card {
+  padding: 16px;
+}
+
+.hall-card-main {
+  gap: 14px;
+}
+
+.hall-main {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 2px 0;
+}
+
+.hall-protagonist {
+  line-height: 1.45;
+}
+
+.hall-event-title {
+  margin-top: 0;
+  line-height: 1.6;
+}
+
+.hall-meta {
+  margin-top: 0;
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.hall-score--left {
+  gap: 4px;
+}

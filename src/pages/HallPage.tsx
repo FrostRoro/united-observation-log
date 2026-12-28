@@ -233,7 +233,7 @@ export function HallPage() {
       {state.status === 'ready' && visibleItems.length > 0 && (
         <div className="hall-list">
           {visibleItems.map((item) => {
-            const protagonist = item.protagonist?.trim() || '未记录神人'
+            const protagonist = item.protagonist?.trim() || '未定义观测者'
             const protagonistLabel =
               (item.protagonistCount ?? 0) > 1
                 ? `${protagonist}等${item.protagonistCount}人`

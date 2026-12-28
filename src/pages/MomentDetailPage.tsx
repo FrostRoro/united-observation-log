@@ -195,7 +195,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
     if (state.status !== 'ready') return
     if (
       !window.confirm(
-        `确定删除神人事件「${state.item.title}」吗？关联的评分、表情和评论也会一并删除，且无法恢复。`,
+        `确定删除神人事件「${state.item.title}」吗？关联的评分、态度和评论也会一并删除，且无法恢复。`,
       )
     ) {
       return
@@ -256,10 +256,6 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
               <span className="chip">{state.item.eventDate}</span>
             </div>
             <h1>{state.item.title}</h1>
-            <div className="moment-score">
-              <span>神人指数</span>
-              <strong>{state.item.score.toFixed(1)}</strong>
-            </div>
           </article>
 
           <section className="moment-section moment-section--card">
@@ -364,7 +360,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
 
               {!state.item.viewer && (
                 <p className="login-hint">
-                  登录后才能评分、表态和评论。<a href="#profile">去登录</a>
+                  登录后才能评分、添加态度和评论。<a href="#profile">去登录</a>
                 </p>
               )}
               {actionError && (
