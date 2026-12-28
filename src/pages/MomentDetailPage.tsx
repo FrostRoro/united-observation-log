@@ -262,11 +262,7 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             </div>
           </article>
 
-          {state.item.imageUrl && (
-            <img className="moment-cover" src={state.item.imageUrl} alt="" />
-          )}
-
-          <section className="moment-section">
+          <section className="moment-section moment-section--card">
             <div className="moment-section-head">
               <h2>神人</h2>
               {(() => {
@@ -308,9 +304,12 @@ export function MomentDetailPage({ momentId }: { momentId: string }) {
             )}
           </section>
 
-          <section className="moment-section">
+          <section className="moment-section moment-section--card">
             <h2>事件详情</h2>
             <p className="moment-detail-text">{state.item.detail || state.item.title}</p>
+            {state.item.imageUrl && (
+              <img className="moment-detail-image" src={state.item.imageUrl} alt="" />
+            )}
           </section>
 
           <section className="moment-section">

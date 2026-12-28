@@ -232,35 +232,38 @@ export function HallPage() {
 
       {state.status === 'ready' && visibleItems.length > 0 && (
         <div className="hall-list">
-          {visibleItems.map((item, index) => (
-            <article className="hall-card" key={item.id}>
+          {visibleItems.map((item) => {
+            const protagonist = item.protagonist?.trim() || '未记录神人'
+            const protagonistLabel =
+              (item.protagonistCount ?? 0) > 1
+                ? `${protagonist}等${item.protagonistCount}人`
+                : protagonist
+            return (
+            <article className={`hall-card${item.imageUrl ? ' hall-card--with-image' : ''}`} key={item.id}>
               <a
                 className="hall-card-main"
                 href={`#moment/${encodeURIComponent(item.id)}`}
                 aria-label={`查看 ${item.title}`}
               >
-                <span className="hall-rank">{pad2(index + 1)}</span>
-                {item.imageUrl && <img className="hall-card-cover" src={item.imageUrl} alt="" loading="lazy" />}
-                <span className="hall-main">
-                  <span className="event-tags">
-                    <span className="tag tag--fan">{item.tag}</span>
+                {item.imageUrl && (
+                  <span className="hall-card-visual" aria-hidden="true">
+                    <img src={item.imageUrl} alt="" loading="lazy" />
                   </span>
-                  <span className="hall-title">{item.title}</span>
-                  <span className="hall-meta">
-                    {item.eventTitle} · {item.eventDate}
-                  </span>
-                  <span className="hall-reactions">
-                    {typeof item.ratingCount === 'number' && (
-                      <span>{item.ratingCount} 人评分</span>
-                    )}
-                    {typeof item.commentCount === 'number' && (
-                      <span>{item.commentCount} 条评论</span>
-                    )}
-                  </span>
-                </span>
-                <span className="hall-score">
+                )}
+                <span className="hall-score hall-score--left">
                   <small>神人指数</small>
                   <b>{item.score.toFixed(1)}</b>
+                </span>
+                <span className="hall-main">
+                  <span className="hall-protagonist">{protagonistLabel}</span>
+                  <span className="hall-event-title">{item.title}</span>
+                  <span className="hall-meta">
+                    {typeof item.ratingCount === 'number' && `${item.ratingCount} 人评分`}
+                    {typeof item.ratingCount === 'number' && typeof item.commentCount === 'number' && ' · '}
+                    {typeof item.commentCount === 'number' && `${item.commentCount} 条评论`}
+                    {' · '}
+                    {item.eventDate.replaceAll('-', '.')}
+                  </span>
                 </span>
               </a>
               {state.emojiOptions.length > 0 && (
@@ -274,7 +277,8 @@ export function HallPage() {
                 />
               )}
             </article>
-          ))}
+            )
+          })}
         </div>
       )}
 

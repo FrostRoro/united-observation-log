@@ -108,6 +108,7 @@ export interface HallItem {
   tag: string
   score: number
   protagonist: string
+  protagonistCount?: number
   protagonistNote: string
   eventTitle: string
   eventDate: string

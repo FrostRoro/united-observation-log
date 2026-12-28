@@ -1478,6 +1478,10 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
         `SELECT m.id, m.event_id AS eventId, m.title, m.tag,
                 m.protagonist, m.protagonist_note AS protagonistNote,
                 m.image_url AS imageUrl,
+                (SELECT mp.name FROM moment_protagonists mp
+                  WHERE mp.entry_id = m.id ORDER BY mp.id ASC LIMIT 1) AS firstProtagonist,
+                (SELECT COUNT(*) FROM moment_protagonists mp
+                  WHERE mp.entry_id = m.id) AS protagonistCount,
                 m.created_at AS createdAt,
                 e.title AS eventTitle, e.event_date AS eventDate,
                 (SELECT COUNT(*) FROM ratings r WHERE r.entry_id = m.id) AS ratingCount,
@@ -1526,12 +1530,20 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
         typeof value.ratingAverage === 'number' ? value.ratingAverage : null
       const reactionCount = Number(value.reactionCount ?? 0)
       const commentCount = Number(value.commentCount ?? 0)
+      const firstProtagonist =
+        typeof value.firstProtagonist === 'string' && value.firstProtagonist
+          ? value.firstProtagonist
+          : typeof value.protagonist === 'string'
+            ? value.protagonist
+            : ''
+      const protagonistCount = Number(value.protagonistCount ?? 0)
       return {
         id,
         eventId: value.eventId,
         title: value.title,
         tag: value.tag,
-        protagonist: value.protagonist,
+        protagonist: firstProtagonist,
+        protagonistCount: protagonistCount || (firstProtagonist ? 1 : 0),
         protagonistNote: value.protagonistNote,
         eventTitle: value.eventTitle,
         eventDate: value.eventDate,

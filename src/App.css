@@ -5434,3 +5434,281 @@
   flex: 1;
   width: auto;
 }
+
+/* Hall card redesign */
+.hall-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.hall-card-main {
+  position: relative;
+  z-index: 1;
+}
+
+.hall-card--with-image .hall-card-main {
+  padding-right: 34%;
+}
+
+.hall-card-visual {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 0;
+  width: 34%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hall-card-visual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-mask-image: linear-gradient(to left, #000 0%, #000 42%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, #000 42%, transparent 100%);
+}
+
+.hall-score--left {
+  align-items: flex-start;
+}
+
+.hall-protagonist {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hall-event-title {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hall-meta {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* Moment detail: plain title and framed sections */
+.moment-hero {
+  overflow: visible;
+  padding: 4px 2px 18px;
+  color: var(--text);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.moment-hero::after {
+  display: none;
+}
+
+.moment-hero .page-eyebrow {
+  color: var(--cyan);
+}
+
+.moment-hero .chip {
+  color: var(--cyan);
+  border-color: var(--line);
+  background: var(--chip-bg);
+}
+
+.moment-hero h1 {
+  color: var(--text);
+}
+
+.moment-score span {
+  color: var(--muted);
+}
+
+.moment-score strong {
+  color: var(--cyan);
+}
+
+.moment-section--card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.moment-section--card > h2 {
+  margin-bottom: 12px;
+}
+
+.moment-detail-image {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  margin-top: 14px;
+  object-fit: cover;
+  border-radius: 18px;
+  background: var(--chip-bg);
+}
+
+/* Global motion: short, transform/opacity-based and cheap for low-end devices */
+:root {
+  --motion-fast: 130ms;
+  --motion-base: 190ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page,
+.event-detail {
+  animation-duration: 240ms;
+}
+
+.map-leaflet {
+  animation-duration: 300ms;
+}
+
+.map-event-card {
+  animation-duration: 240ms;
+}
+
+.calendar-card,
+.image-crop-dialog,
+.image-upload-item,
+.moment-section--card {
+  animation: ui-rise var(--motion-base) var(--motion-ease) both;
+}
+
+.hall-card,
+.news-card,
+.simple-card {
+  animation: ui-rise var(--motion-base) var(--motion-ease) backwards;
+}
+
+.image-crop-backdrop {
+  animation: ui-fade var(--motion-fast) ease-out both;
+}
+
+.image-crop-dialog {
+  animation: ui-pop var(--motion-base) var(--motion-ease) both;
+}
+
+.image-upload-item {
+  animation: ui-pop var(--motion-fast) var(--motion-ease) both;
+}
+
+.hall-card,
+.news-card,
+.simple-card,
+.map-calendar-link,
+.map-online-link,
+.detail-back,
+.cal-arrow,
+.filter-chip,
+.nav-item,
+.tag-add,
+.tag-option,
+.emoji-quick button,
+.emoji-more,
+.image-crop-actions button,
+.image-upload-button {
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.hall-card:hover,
+.news-card:hover,
+.simple-card:hover,
+.related-event:hover {
+  transform: translateY(-2px);
+}
+
+.hall-card:active,
+.news-card:active,
+.simple-card:active,
+.map-calendar-link:active,
+.map-online-link:active,
+.detail-back:active,
+.cal-arrow:active,
+.filter-chip:active,
+.nav-item:active,
+.tag-add:active,
+.tag-option:active,
+.emoji-quick button:active,
+.emoji-more:active,
+.image-crop-actions button:active,
+.image-upload-button:active {
+  transform: scale(0.97);
+}
+
+.cal-day {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.cal-day:active {
+  transform: scale(0.94);
+}
+
+.map-event-card {
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
