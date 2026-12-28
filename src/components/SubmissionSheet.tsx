@@ -731,7 +731,8 @@ export function EventSubmitSheet({
         max={1}
         label="活动封面"
         buttonText="上传封面"
-        hint="封面会显示在活动卡片和详情页头图。"
+        hint="上传后可裁剪 16:9 封面，裁出详情页头图显示的部分。"
+        crop
       />
       <div className="form-grid-two">
         <label className="field">

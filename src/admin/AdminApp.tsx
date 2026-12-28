@@ -362,6 +362,8 @@ function EventsSection() {
               max={1}
               label="活动封面"
               buttonText="上传封面"
+              hint="上传后可裁剪 16:9 封面。"
+              crop
             />
           </div>
           <label className="field">

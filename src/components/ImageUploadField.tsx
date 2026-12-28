@@ -1,11 +1,15 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import type { Area } from 'react-easy-crop'
 import { Icon } from './Icon'
+import { ImageCropModal } from './ImageCropModal'
 import { ApiError, apiUploadImage } from '../lib/api'
 import {
   ImageCompressionError,
   MAX_INPUT_IMAGE_BYTES,
   compressImage,
+  ensureStaticImage,
 } from '../lib/compressImage'
+import { cropImageToFile } from '../lib/cropImage'
 
 function uploadError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -14,6 +18,8 @@ function uploadError(error: unknown): string {
         return '单张图片不能超过 2MB。'
       case 'unsupported_image_type':
         return '只支持 JPG、PNG 或 WebP 图片。'
+      case 'animated_image_not_allowed':
+        return '不支持动态图片，请上传静态图片。'
       case 'upload_rate_limited':
         return '今天上传的图片太多了，请明天再试。'
       case 'media_storage_unavailable':
@@ -31,6 +37,7 @@ function compressionError(error: unknown): string {
   if (error instanceof ImageCompressionError) {
     if (error.code === 'input_too_large') return '原图不能超过 10MB。'
     if (error.code === 'output_too_large') return '压缩后仍超过 2MB，请换一张图片。'
+    if (error.code === 'animated_image_not_allowed') return '不支持动态图片，请上传静态图片。'
     return '图片处理失败，请换一张图片重试。'
   }
   return '图片处理失败，请换一张图片重试。'
@@ -43,6 +50,8 @@ export function ImageUploadField({
   label = '图片',
   buttonText = '上传图片',
   hint,
+  crop = false,
+  cropAspect = 16 / 9,
 }: {
   value: string[]
   onChange: (next: string[]) => void
@@ -50,10 +59,29 @@ export function ImageUploadField({
   label?: string
   buttonText?: string
   hint?: string
+  crop?: boolean
+  cropAspect?: number
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [cropBusy, setCropBusy] = useState(false)
   const [error, setError] = useState('')
+  const [cropSource, setCropSource] = useState<{ url: string } | null>(null)
+
+  useEffect(
+    () => () => {
+      if (cropSource) URL.revokeObjectURL(cropSource.url)
+    },
+    [cropSource],
+  )
+
+  const closeCrop = () => {
+    if (cropBusy) return
+    setCropSource((current) => {
+      if (current) URL.revokeObjectURL(current.url)
+      return null
+    })
+  }
 
   const chooseFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
@@ -63,6 +91,30 @@ export function ImageUploadField({
       setError(`最多上传 ${max} 张图片。`)
       return
     }
+
+    if (crop) {
+      const file = files[0]
+      if (file.size > MAX_INPUT_IMAGE_BYTES) {
+        setError('原图不能超过 10MB。')
+        return
+      }
+      setBusy(true)
+      setError('')
+      try {
+        await ensureStaticImage(file)
+        setCropSource({ url: URL.createObjectURL(file) })
+      } catch (cropError) {
+        setError(
+          cropError instanceof ImageCompressionError
+            ? compressionError(cropError)
+            : '图片处理失败，请换一张图片重试。',
+        )
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+
     setBusy(true)
     setError('')
     try {
@@ -85,6 +137,30 @@ export function ImageUploadField({
       )
     } finally {
       setBusy(false)
+    }
+  }
+
+  const confirmCrop = async (area: Area) => {
+    if (!cropSource || cropBusy) return
+    setCropBusy(true)
+    setError('')
+    try {
+      const cropped = await cropImageToFile(cropSource.url, area)
+      const compressed = await compressImage(cropped)
+      const result = await apiUploadImage(compressed)
+      onChange([...value, result.url])
+      URL.revokeObjectURL(cropSource.url)
+      setCropSource(null)
+    } catch (cropError) {
+      setError(
+        cropError instanceof ImageCompressionError
+          ? compressionError(cropError)
+          : uploadError(cropError),
+      )
+      URL.revokeObjectURL(cropSource.url)
+      setCropSource(null)
+    } finally {
+      setCropBusy(false)
     }
   }
 
@@ -115,14 +191,14 @@ export function ImageUploadField({
         type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple={max > 1}
-        disabled={busy || value.length >= max}
+        disabled={busy || cropBusy || Boolean(cropSource) || value.length >= max}
         onChange={(event) => void chooseFiles(event)}
       />
       <button
         type="button"
         className="secondary-button image-upload-button"
         onClick={() => inputRef.current?.click()}
-        disabled={busy || value.length >= max}
+        disabled={busy || cropBusy || Boolean(cropSource) || value.length >= max}
       >
         <Icon name="plus" size={14} />
         {busy ? '正在处理…' : buttonText}
@@ -132,6 +208,15 @@ export function ImageUploadField({
         <p className="form-error" role="alert">
           {error}
         </p>
+      )}
+      {cropSource && (
+        <ImageCropModal
+          imageUrl={cropSource.url}
+          aspect={cropAspect}
+          busy={cropBusy}
+          onCancel={closeCrop}
+          onConfirm={(area) => void confirmCrop(area)}
+        />
       )}
     </div>
   )

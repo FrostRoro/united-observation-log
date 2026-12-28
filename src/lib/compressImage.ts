@@ -1,14 +1,23 @@
 import imageCompression from 'browser-image-compression'
+import { detectImageType, isAnimatedImage } from './imageValidation'
 
 export const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024
 export const TARGET_IMAGE_BYTES = 1 * 1024 * 1024
 export const MAX_OUTPUT_IMAGE_BYTES = 2 * 1024 * 1024
 
 export class ImageCompressionError extends Error {
-  code: 'input_too_large' | 'output_too_large' | 'compression_failed'
+  code:
+    | 'input_too_large'
+    | 'output_too_large'
+    | 'animated_image_not_allowed'
+    | 'compression_failed'
 
   constructor(
-    code: 'input_too_large' | 'output_too_large' | 'compression_failed',
+    code:
+      | 'input_too_large'
+      | 'output_too_large'
+      | 'animated_image_not_allowed'
+      | 'compression_failed',
     message: string,
   ) {
     super(message)
@@ -27,10 +36,22 @@ const baseOptions = {
   preserveExif: false,
 }
 
+export async function ensureStaticImage(file: File): Promise<void> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const type = detectImageType(bytes)
+  if (type && isAnimatedImage(bytes, type)) {
+    throw new ImageCompressionError(
+      'animated_image_not_allowed',
+      'Animated images are not allowed.',
+    )
+  }
+}
+
 export async function compressImage(file: File): Promise<File> {
   if (file.size > MAX_INPUT_IMAGE_BYTES) {
     throw new ImageCompressionError('input_too_large', 'Input image exceeds 10MB.')
   }
+  await ensureStaticImage(file)
   if (file.size <= TARGET_IMAGE_BYTES) return file
 
   try {

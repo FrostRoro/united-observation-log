@@ -36,6 +36,63 @@ function detectImageType(bytes: Uint8Array): ImageContentType | null {
   return null
 }
 
+function readUint32BE(bytes: Uint8Array, offset: number): number {
+  return (
+    ((bytes[offset] << 24) >>> 0) +
+    (bytes[offset + 1] << 16) +
+    (bytes[offset + 2] << 8) +
+    bytes[offset + 3]
+  )
+}
+
+function readUint32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    bytes[offset] +
+    (bytes[offset + 1] << 8) +
+    (bytes[offset + 2] << 16) +
+    ((bytes[offset + 3] << 24) >>> 0)
+  )
+}
+
+function fourcc(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3])
+}
+
+function isAnimatedImage(bytes: Uint8Array, type: ImageContentType): boolean {
+  if (type === 'image/jpeg') return false
+
+  if (type === 'image/png') {
+    let offset = 8
+    while (offset + 12 <= bytes.length) {
+      const length = readUint32BE(bytes, offset)
+      const name = fourcc(bytes, offset + 4)
+      if (name === 'acTL') return true
+      if (name === 'IDAT') return false
+      const next = offset + 12 + length
+      if (next <= offset || next > bytes.length) return false
+      offset = next
+    }
+    return false
+  }
+
+  if (type === 'image/webp') {
+    let offset = 12
+    while (offset + 8 <= bytes.length) {
+      const name = fourcc(bytes, offset)
+      const size = readUint32LE(bytes, offset + 4)
+      if (name === 'VP8X' && offset + 9 <= bytes.length && (bytes[offset + 8] & 0x02) !== 0) {
+        return true
+      }
+      if (name === 'ANIM') return true
+      const next = offset + 8 + size + (size % 2)
+      if (next <= offset || next > bytes.length) return false
+      offset = next
+    }
+  }
+
+  return false
+}
+
 function extensionForType(contentType: ImageContentType): string {
   if (contentType === 'image/png') return 'png'
   if (contentType === 'image/webp') return 'webp'
@@ -98,6 +155,9 @@ export async function handleMediaApi(
     }
     if (blob.type && blob.type !== detected) {
       return json({ ok: false, error: 'unsupported_image_type' }, { status: 415 })
+    }
+    if (isAnimatedImage(bytes, detected)) {
+      return json({ ok: false, error: 'animated_image_not_allowed' }, { status: 415 })
     }
 
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()

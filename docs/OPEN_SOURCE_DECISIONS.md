@@ -16,3 +16,15 @@
 - 实测结果：10.4MB、5000×3500 的 JPEG，在 staging 页面经 Web Worker 压缩为 3314×2319、886KB 的 WebP，保持宽高比；随后正常上传到 R2 并通过自定义域名访问。
 - 许可证与合规备注：MIT；保留服务端文件头和类型校验；压缩不替代内容审核。
 
+## 2026-12-28 — 活动封面裁剪
+
+- 需求：活动封面上传后允许用户自行裁剪，用于活动卡片和详情页头图。
+- 候选：
+  - [ValentinH/react-easy-crop](https://github.com/ValentinH/react-easy-crop)：MIT，约 2.8k stars，6.3.0；React 组件，支持裁剪、缩放和固定宽高比。
+  - [dominictobias/react-image-crop](https://github.com/dominictobias/react-image-crop)：ISC，约 4.1k stars，12.0.1；响应式，支持自由裁剪，但需要自己组织弹窗和缩放体验。
+  - [fengyuanchen/cropperjs](https://github.com/fengyuanchen/cropperjs)：MIT，约 13.9k stars；功能更全，但 React 集成为命令式，接入成本更高。
+- 结论：**采用 react-easy-crop**，活动封面按 16:9 裁剪；裁剪在压缩、上传之前完成。
+- 采用理由：组件化、支持移动端拖动/缩放、体积可接受，直接符合活动封面的固定比例需求。
+- 验证方式：上传活动封面，打开裁剪弹窗，调整位置/缩放后确认；检查输出宽高比和上传结果。
+- 许可证与合规备注：MIT；依赖 normalize-wheel；保留裁剪前静态图校验。
+

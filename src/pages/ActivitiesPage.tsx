@@ -190,6 +190,26 @@ export function ActivitiesPage() {
     setCalendar({ year, month, selectedDate })
   }
 
+  const jumpToNearestEvent = () => {
+    if (filtered.length === 0) return
+    const selectedTime = new Date(`${calendar.selectedDate}T00:00:00`).getTime()
+    let nearest = filtered[0]
+    let nearestDistance = Number.POSITIVE_INFINITY
+    for (const event of filtered) {
+      const eventTime = new Date(`${event.event_date}T00:00:00`).getTime()
+      const distance = Math.abs(eventTime - selectedTime)
+      if (
+        distance < nearestDistance ||
+        (distance === nearestDistance && event.event_date > nearest.event_date)
+      ) {
+        nearest = event
+        nearestDistance = distance
+      }
+    }
+    const [year, month] = nearest.event_date.split('-').map(Number)
+    setCalendar({ year, month: month - 1, selectedDate: nearest.event_date })
+  }
+
   const timelineEvents = filtered
     .slice()
     .sort((a, b) => b.event_date.localeCompare(a.event_date) || (b.start_time || '').localeCompare(a.start_time || ''))
@@ -313,40 +333,6 @@ export function ActivitiesPage() {
               ))}
             </div>
             <div className="cal-grid">{cells}</div>
-            {monthEvents.length > 0 && (
-              <div className="calendar-month-agenda">
-                <div className="calendar-month-agenda-head">
-                  <span>本月活动</span>
-                  <span>{monthEvents.length} 场</span>
-                </div>
-                <div className="calendar-agenda-list">
-                  {monthEvents.map((event) => (
-                    <button
-                      key={event.id}
-                      type="button"
-                      className={`calendar-agenda-item${event.event_date === calendar.selectedDate ? ' is-selected' : ''}`}
-                      onClick={() =>
-                        setCalendar((current) => ({ ...current, selectedDate: event.event_date }))
-                      }
-                    >
-                      <span className="calendar-agenda-date">
-                        <b>{event.event_date.slice(8, 10)}</b>
-                        <small>{weekdayShort(event.event_date)}</small>
-                      </span>
-                      <span className="calendar-agenda-main">
-                        <strong>{event.title}</strong>
-                        <small>
-                          {event.mode === 'online'
-                            ? '线上'
-                            : [event.city, event.venue].filter(Boolean).join(' · ') || '地点待定'}
-                        </small>
-                      </span>
-                      <Icon name="chevron" size={14} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </section>
 
           <section className="day-section" aria-label="当日活动">
@@ -357,9 +343,16 @@ export function ActivitiesPage() {
             {selectedEvents.length === 0 ? (
               <div className="day-empty">
                 <strong>这一天没有观测安排</strong>
-                <button type="button" className="secondary-button" onClick={() => setView('timeline')}>
-                  切换到时间轴
-                </button>
+                <div className="day-empty-actions">
+                  {filtered.length > 0 && (
+                    <button type="button" className="secondary-button" onClick={jumpToNearestEvent}>
+                      跳转到最近活动
+                    </button>
+                  )}
+                  <button type="button" className="secondary-button" onClick={() => setView('timeline')}>
+                    切换到时间轴
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="event-list">
