@@ -5423,3 +5423,14 @@
 .day-empty-actions .secondary-button {
   width: auto;
 }
+
+.image-crop-actions .secondary-button {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}
+
+.image-crop-actions .primary-button {
+  flex: 1;
+  width: auto;
+}
