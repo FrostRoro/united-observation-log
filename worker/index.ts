@@ -334,13 +334,17 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
         } else if (typeof body.avatarUrl === 'string') {
           const value = body.avatarUrl.trim()
           if (value.length > 500) return invalidInput()
-          try {
-            const parsed = new URL(value)
-            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return invalidInput()
-          } catch {
-            return invalidInput()
+          if (value.startsWith('/api/v1/media/')) {
+            avatarUrl = value
+          } else {
+            try {
+              const parsed = new URL(value)
+              if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return invalidInput()
+            } catch {
+              return invalidInput()
+            }
+            avatarUrl = value
           }
-          avatarUrl = value
         } else {
           return invalidInput()
         }
@@ -1418,6 +1422,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
               m.protagonist, m.protagonist_note AS protagonistNote,
               m.protagonist_user_id AS protagonistUserId, m.author_id AS authorId,
               m.image_url AS imageUrl,
+              au.display_name AS authorDisplayName, au.avatar_url AS authorAvatarUrl,
               pu.id AS protagonistUid, pu.display_name AS protagonistDisplayName,
               m.created_at AS createdAt,
               e.title AS eventTitle, e.event_date AS eventDate, e.mode AS eventMode,
@@ -1426,6 +1431,7 @@ async function handleReadApi(request: Request, env: Env, url: URL): Promise<Resp
          FROM moment_entries m
          JOIN events e ON e.id = m.event_id
          LEFT JOIN users pu ON pu.id = m.protagonist_user_id
+         LEFT JOIN users au ON au.id = m.author_id
         WHERE m.id = ? AND m.status = 'published'`,
     )
       .bind(id)

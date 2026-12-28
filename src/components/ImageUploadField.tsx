@@ -6,6 +6,7 @@ import { ApiError, apiUploadImage } from '../lib/api'
 import {
   ImageCompressionError,
   MAX_INPUT_IMAGE_BYTES,
+  MAX_OUTPUT_IMAGE_BYTES,
   compressImage,
   ensureStaticImage,
 } from '../lib/compressImage'
@@ -33,10 +34,18 @@ function uploadError(error: unknown): string {
   return '图片上传失败，请稍后再试。'
 }
 
-function compressionError(error: unknown): string {
+function formatLimit(bytes: number): string {
+  const mb = bytes / (1024 * 1024)
+  if (mb >= 1) return `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB`
+  return `${Math.round(bytes / 1024)}KB`
+}
+
+function compressionError(error: unknown, maxOutputBytes: number): string {
   if (error instanceof ImageCompressionError) {
     if (error.code === 'input_too_large') return '原图不能超过 10MB。'
-    if (error.code === 'output_too_large') return '压缩后仍超过 2MB，请换一张图片。'
+    if (error.code === 'output_too_large') {
+      return `压缩后仍超过 ${formatLimit(maxOutputBytes)}，请换一张图片。`
+    }
     if (error.code === 'animated_image_not_allowed') return '不支持动态图片，请上传静态图片。'
     return '图片处理失败，请换一张图片重试。'
   }
@@ -52,6 +61,12 @@ export function ImageUploadField({
   hint,
   crop = false,
   cropAspect = 16 / 9,
+  cropTitle = '裁剪活动封面',
+  cropEyebrow = 'CROP COVER',
+  cropFileName = 'event-cover',
+  targetBytes,
+  maxOutputBytes = MAX_OUTPUT_IMAGE_BYTES,
+  maxWidthOrHeight,
 }: {
   value: string[]
   onChange: (next: string[]) => void
@@ -61,6 +76,12 @@ export function ImageUploadField({
   hint?: string
   crop?: boolean
   cropAspect?: number
+  cropTitle?: string
+  cropEyebrow?: string
+  cropFileName?: string
+  targetBytes?: number
+  maxOutputBytes?: number
+  maxWidthOrHeight?: number
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -106,7 +127,7 @@ export function ImageUploadField({
       } catch (cropError) {
         setError(
           cropError instanceof ImageCompressionError
-            ? compressionError(cropError)
+            ? compressionError(cropError, maxOutputBytes)
             : '图片处理失败，请换一张图片重试。',
         )
       } finally {
@@ -124,7 +145,11 @@ export function ImageUploadField({
           setError('原图不能超过 10MB。')
           return
         }
-        const compressed = await compressImage(file)
+        const compressed = await compressImage(file, {
+          targetBytes,
+          maxOutputBytes,
+          maxWidthOrHeight,
+        })
         const result = await apiUploadImage(compressed)
         uploaded.push(result.url)
       }
@@ -132,7 +157,7 @@ export function ImageUploadField({
     } catch (uploadErrorValue) {
       setError(
         uploadErrorValue instanceof ImageCompressionError
-          ? compressionError(uploadErrorValue)
+          ? compressionError(uploadErrorValue, maxOutputBytes)
           : uploadError(uploadErrorValue),
       )
     } finally {
@@ -145,8 +170,12 @@ export function ImageUploadField({
     setCropBusy(true)
     setError('')
     try {
-      const cropped = await cropImageToFile(cropSource.url, area)
-      const compressed = await compressImage(cropped)
+      const cropped = await cropImageToFile(cropSource.url, area, cropFileName)
+      const compressed = await compressImage(cropped, {
+        targetBytes,
+        maxOutputBytes,
+        maxWidthOrHeight,
+      })
       const result = await apiUploadImage(compressed)
       onChange([...value, result.url])
       URL.revokeObjectURL(cropSource.url)
@@ -154,7 +183,7 @@ export function ImageUploadField({
     } catch (cropError) {
       setError(
         cropError instanceof ImageCompressionError
-          ? compressionError(cropError)
+          ? compressionError(cropError, maxOutputBytes)
           : uploadError(cropError),
       )
       URL.revokeObjectURL(cropSource.url)
@@ -214,6 +243,8 @@ export function ImageUploadField({
           imageUrl={cropSource.url}
           aspect={cropAspect}
           busy={cropBusy}
+          title={cropTitle}
+          eyebrow={cropEyebrow}
           onCancel={closeCrop}
           onConfirm={(area) => void confirmCrop(area)}
         />

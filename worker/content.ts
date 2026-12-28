@@ -36,6 +36,42 @@ async function authorizeContent(
   return { user }
 }
 
+interface ProtagonistInput {
+  userId: string | null
+  name: string
+}
+
+async function resolveProtagonists(
+  env: Env,
+  value: unknown,
+): Promise<ProtagonistInput[] | null> {
+  if (!Array.isArray(value) || value.length > 10) return null
+  const protagonists: ProtagonistInput[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null
+    const record = item as { userId?: unknown; name?: unknown }
+    if (typeof record.userId === 'string' && record.userId.trim()) {
+      const targetId = record.userId.replace(/^#/, '').trim().toUpperCase()
+      const target = await env.DB.prepare(
+        "SELECT id, display_name FROM users WHERE id = ? AND status = 'active'",
+      )
+        .bind(targetId)
+        .first<{ id: string; display_name: string }>()
+      if (!target) return null
+      if (!protagonists.some((entry) => entry.userId === target.id)) {
+        protagonists.push({ userId: target.id, name: target.display_name })
+      }
+    } else {
+      const name = typeof record.name === 'string' ? record.name.trim() : ''
+      if (!name || name.length > 20) return null
+      if (!protagonists.some((entry) => !entry.userId && entry.name === name)) {
+        protagonists.push({ userId: null, name })
+      }
+    }
+  }
+  return protagonists
+}
+
 async function deleteEventContent(env: Env, eventId: string): Promise<void> {
   await env.DB.batch([
     env.DB.prepare(
@@ -278,7 +314,7 @@ export async function handleContentApi(
   if (momentMatch) {
     const entryId = decodeURIComponent(momentMatch[1])
     const moment = await env.DB.prepare(
-      'SELECT id, author_id, title, detail, tag FROM moment_entries WHERE id = ? AND status = ?',
+      'SELECT id, author_id, title, detail, tag, protagonist, protagonist_user_id FROM moment_entries WHERE id = ? AND status = ?',
     )
       .bind(entryId, 'published')
       .first<{
@@ -287,6 +323,8 @@ export async function handleContentApi(
         title: string
         detail: string
         tag: string
+        protagonist: string
+        protagonist_user_id: string | null
       }>()
     if (!moment) return json({ ok: false, error: 'not_found' }, { status: 404 })
     const guard = await authorizeContent(request, env, moment.author_id)
@@ -308,13 +346,42 @@ export async function handleContentApi(
           : null
         : moment.tag
     if (!title || !tag) return invalidInput()
-    await env.DB.prepare(
-      `UPDATE moment_entries
-          SET title = ?, detail = ?, tag = ?, updated_at = ?
-        WHERE id = ?`,
-    )
-      .bind(title, detail, tag, new Date().toISOString(), entryId)
-      .run()
+
+    let protagonists: ProtagonistInput[] | null = null
+    if (body.protagonists !== undefined) {
+      protagonists = await resolveProtagonists(env, body.protagonists)
+      if (!protagonists) return invalidInput()
+    }
+
+    const now = new Date().toISOString()
+    const firstProtagonist = protagonists?.[0]
+    const statements = [
+      env.DB.prepare(
+        `UPDATE moment_entries
+            SET title = ?, detail = ?, tag = ?, protagonist = ?, protagonist_user_id = ?, updated_at = ?
+          WHERE id = ?`,
+      ).bind(
+        title,
+        detail,
+        tag,
+        protagonists ? (firstProtagonist?.name ?? '') : moment.protagonist,
+        protagonists ? (firstProtagonist?.userId ?? null) : moment.protagonist_user_id,
+        now,
+        entryId,
+      ),
+    ]
+    if (protagonists) {
+      statements.push(
+        env.DB.prepare('DELETE FROM moment_protagonists WHERE entry_id = ?').bind(entryId),
+        ...protagonists.map((protagonist) =>
+          env.DB.prepare(
+            'INSERT INTO moment_protagonists (entry_id, user_id, name, created_at) VALUES (?, ?, ?, ?)',
+          ).bind(entryId, protagonist.userId, protagonist.name, now),
+        ),
+      )
+    }
+    await env.DB.batch(statements)
+
     const item = await env.DB.prepare(
       'SELECT id, title, detail, tag, event_id, author_id, updated_at FROM moment_entries WHERE id = ?',
     )

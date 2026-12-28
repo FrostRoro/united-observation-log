@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { TurnstileInstance } from '@marsidev/react-turnstile'
 import { Icon } from '../components/Icon'
+import { ImageUploadField } from '../components/ImageUploadField'
 import { TurnstileField } from '../components/TurnstileField'
 import { PageHeader } from '../components/PageHeader'
 import { ProfileCheckinMap } from '../components/ProfileCheckinMap'
@@ -850,16 +851,22 @@ export function ProfilePage() {
                 <small className="char-count">{Array.from(displayName.trim()).length}/10</small>
                 <p className="field-hint">显示为：{nicknamePreview}</p>
               </label>
-              <label className="field">
-                <span>头像地址</span>
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(event) => setAvatarUrl(event.target.value)}
-                  placeholder="https://…"
-                  maxLength={500}
-                />
-              </label>
+              <ImageUploadField
+                value={avatarUrl ? [avatarUrl] : []}
+                onChange={(urls) => setAvatarUrl(urls[0] ?? '')}
+                max={1}
+                label="头像"
+                buttonText={avatarUrl ? '更换头像' : '上传头像'}
+                hint="支持 JPG、PNG、WebP，自动裁剪为 1:1，压缩后不超过 500KB。"
+                crop
+                cropAspect={1}
+                cropTitle="裁剪头像"
+                cropEyebrow="CROP AVATAR"
+                cropFileName="avatar"
+                targetBytes={500 * 1024}
+                maxOutputBytes={500 * 1024}
+                maxWidthOrHeight={1024}
+              />
               {error && <p className="form-error">{error}</p>}
               <div className="sheet-actions">
                 <button type="button" className="secondary-button" onClick={closeEdit} disabled={busy}>

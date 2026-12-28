@@ -21,7 +21,11 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   })
 }
 
-export async function cropImageToFile(imageUrl: string, area: Area): Promise<File> {
+export async function cropImageToFile(
+  imageUrl: string,
+  area: Area,
+  fileName = 'event-cover',
+): Promise<File> {
   const image = await loadImage(imageUrl)
   const cropWidth = Math.max(1, Math.round(area.width))
   const cropHeight = Math.max(1, Math.round(area.height))
@@ -52,7 +56,7 @@ export async function cropImageToFile(imageUrl: string, area: Area): Promise<Fil
     blob = await canvasToBlob(canvas, 'image/jpeg', 0.95)
   }
   const isWebp = blob.type === 'image/webp'
-  return new File([blob], `event-cover.${isWebp ? 'webp' : 'jpg'}`, {
+  return new File([blob], `${fileName}.${isWebp ? 'webp' : 'jpg'}`, {
     type: blob.type,
     lastModified: Date.now(),
   })

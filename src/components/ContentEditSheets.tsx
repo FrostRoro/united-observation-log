@@ -4,7 +4,7 @@ import { CharacterPicker } from './CharacterPicker'
 import { Icon } from './Icon'
 import { PLACE_SEARCH_HINT, PlaceSearch } from './PlaceSearch'
 import { ApiError, apiRequest } from '../lib/api'
-import type { EventItem, NewsDetail } from '../types'
+import type { EventItem, MomentProtagonist, NewsDetail } from '../types'
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -328,6 +328,7 @@ export function MomentEditSheet({
   initialTitle,
   initialDetail,
   initialTag,
+  initialProtagonists = [],
   onClose,
   onSaved,
 }: {
@@ -335,23 +336,134 @@ export function MomentEditSheet({
   initialTitle: string
   initialDetail: string
   initialTag: string
+  initialProtagonists?: MomentProtagonist[]
   onClose: () => void
   onSaved: () => void
 }) {
   const [title, setTitle] = useState(initialTitle)
   const [detail, setDetail] = useState(initialDetail)
   const [tag, setTag] = useState(initialTag === '感动' ? '感动' : '难绷')
+  const [protagonists, setProtagonists] = useState<
+    Array<{ userId: string | null; uid: string; displayName: string }>
+  >(
+    initialProtagonists.map((item) => ({
+      userId: item.userId,
+      uid: item.uid ?? '',
+      displayName: item.displayName,
+    })),
+  )
+  const [protagonistName, setProtagonistName] = useState('')
+  const [protagonistError, setProtagonistError] = useState('')
+  const [userQuery, setUserQuery] = useState('')
+  const [userResults, setUserResults] = useState<Array<{ uid: string; displayName: string }>>([])
+  const [userSearched, setUserSearched] = useState(false)
+  const [userSearchBusy, setUserSearchBusy] = useState(false)
+  const [userSearchError, setUserSearchError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const searchUsers = async () => {
+    const keyword = userQuery.trim()
+    if (!keyword) {
+      setUserSearchError('请输入昵称或 UID。')
+      return
+    }
+    setUserSearchBusy(true)
+    setUserSearchError('')
+    setUserSearched(false)
+    try {
+      const payload = await apiRequest<{
+        ok: boolean
+        users: Array<{ uid: string; displayName: string }>
+      }>(`/api/v1/users/search?q=${encodeURIComponent(keyword)}`)
+      setUserResults(payload.users ?? [])
+      setUserSearched(true)
+    } catch {
+      setUserResults([])
+      setUserSearchError('用户搜索暂时不可用，可以直接填写名称。')
+    } finally {
+      setUserSearchBusy(false)
+    }
+  }
+
+  const addProtagonistUser = (user: { uid: string; displayName: string }) => {
+    const userId = user.uid.replace(/^#/, '')
+    if (protagonists.length >= 10 && !protagonists.some((item) => item.userId === userId)) {
+      setProtagonistError('神人最多添加 10 位。')
+      return
+    }
+    setProtagonistError('')
+    setProtagonists((current) =>
+      current.some((item) => item.userId === userId)
+        ? current
+        : [...current, { userId, uid: user.uid, displayName: user.displayName }],
+    )
+  }
+
+  const addProtagonistName = () => {
+    const value = protagonistName.trim()
+    if (!value) {
+      setProtagonistError('请输入名称，或从搜索结果中选择用户。')
+      return
+    }
+    if (Array.from(value).length > 20) {
+      setProtagonistError('名称最多 20 个字。')
+      return
+    }
+    if (
+      protagonists.length >= 10 &&
+      !protagonists.some((item) => !item.userId && item.displayName === value)
+    ) {
+      setProtagonistError('神人最多添加 10 位。')
+      return
+    }
+    setProtagonistError('')
+    setProtagonists((current) =>
+      current.some((item) => !item.userId && item.displayName === value)
+        ? current
+        : [...current, { userId: null, uid: '', displayName: value }],
+    )
+    setProtagonistName('')
+  }
+
+  const renameProtagonist = (index: number, value: string) => {
+    setProtagonists((current) =>
+      current.map((item, currentIndex) =>
+        currentIndex === index ? { userId: null, uid: '', displayName: value } : item,
+      ),
+    )
+  }
+
+  const removeProtagonist = (index: number) => {
+    setProtagonists((current) => current.filter((_, currentIndex) => currentIndex !== index))
+  }
+
   const submit = async (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault()
+    if (
+      protagonists.some(
+        (item) =>
+          !item.userId &&
+          (item.displayName.trim().length === 0 ||
+            Array.from(item.displayName.trim()).length > 20),
+      )
+    ) {
+      setError('神人名称需要 1 到 20 个字符。')
+      return
+    }
     setBusy(true)
     setError('')
     try {
       await apiRequest(`/api/v1/hall/${encodeURIComponent(momentId)}`, {
         method: 'PATCH',
-        body: JSON.stringify({ title, detail, tag }),
+        body: JSON.stringify({
+          title,
+          detail,
+          tag,
+          protagonists: protagonists.map((item) =>
+            item.userId ? { userId: item.userId } : { name: item.displayName.trim() },
+          ),
+        }),
       })
       onSaved()
     } catch (err) {
@@ -383,6 +495,104 @@ export function MomentEditSheet({
           <option value="感动">感动</option>
         </select>
       </label>
+
+      <div className="field protagonist-field">
+        <span>神人（可修改名称、移除或添加，最多 10 位）</span>
+        {protagonists.length > 0 && (
+          <div className="protagonist-list">
+            {protagonists.map((item, index) => (
+              <div className="protagonist-selected" key={`${item.userId ?? 'name'}-${index}`}>
+                <input
+                  className="protagonist-name-input"
+                  value={item.displayName}
+                  onChange={(event) => renameProtagonist(index, event.target.value)}
+                  maxLength={20}
+                  aria-label={`神人 ${index + 1} 名称`}
+                />
+                {item.userId && <small>{item.uid}</small>}
+                <button type="button" onClick={() => removeProtagonist(index)}>
+                  移除
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="protagonist-hint">修改已关联账号的神人名称会解除账号关联，转为自定义名称。</p>
+        <div className="protagonist-search-row">
+          <input
+            type="text"
+            value={userQuery}
+            onChange={(event) => setUserQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void searchUsers()
+              }
+            }}
+            maxLength={40}
+            placeholder="搜索昵称或 UID"
+            aria-label="搜索神人用户"
+          />
+          <button
+            type="button"
+            className="secondary-button protagonist-search"
+            onClick={() => void searchUsers()}
+            disabled={userSearchBusy}
+          >
+            {userSearchBusy ? '搜索中…' : '搜索'}
+          </button>
+        </div>
+        {userSearchError && <p className="form-error">{userSearchError}</p>}
+        {userSearched && userResults.length === 0 && !userSearchError && (
+          <p className="protagonist-hint">没有找到用户，可以直接填写名称。</p>
+        )}
+        {userResults.length > 0 && (
+          <div className="user-results">
+            {userResults.map((user) => {
+              const added = protagonists.some(
+                (item) => item.userId === user.uid.replace(/^#/, ''),
+              )
+              return (
+                <button
+                  type="button"
+                  className="user-result"
+                  key={user.uid}
+                  disabled={added}
+                  onClick={() => {
+                    addProtagonistUser(user)
+                    setUserResults([])
+                    setUserQuery('')
+                    setUserSearched(false)
+                  }}
+                >
+                  <span>{user.displayName}</span>
+                  <small>{added ? '已添加' : user.uid}</small>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <div className="protagonist-custom-row">
+          <input
+            type="text"
+            value={protagonistName}
+            onChange={(event) => setProtagonistName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                addProtagonistName()
+              }
+            }}
+            maxLength={20}
+            placeholder="搜不到？直接填写名称"
+            aria-label="神人名称"
+          />
+          <button type="button" className="secondary-button" onClick={addProtagonistName}>
+            添加
+          </button>
+        </div>
+        {protagonistError && <p className="form-error">{protagonistError}</p>}
+      </div>
     </EditSheetShell>
   )
 }

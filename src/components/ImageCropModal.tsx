@@ -8,12 +8,16 @@ export function ImageCropModal({
   imageUrl,
   aspect = 16 / 9,
   busy = false,
+  title = '裁剪活动封面',
+  eyebrow = 'CROP COVER',
   onCancel,
   onConfirm,
 }: {
   imageUrl: string
   aspect?: number
   busy?: boolean
+  title?: string
+  eyebrow?: string
   onCancel: () => void
   onConfirm: (area: Area) => void
 }) {
@@ -30,12 +34,12 @@ export function ImageCropModal({
   }, [busy, onCancel])
 
   const body = (
-    <div className="image-crop-backdrop" role="dialog" aria-modal="true" aria-label="裁剪活动封面">
+    <div className="image-crop-backdrop" role="dialog" aria-modal="true" aria-label={title}>
       <div className="image-crop-dialog">
         <div className="image-crop-head">
           <div>
-            <p className="page-eyebrow">CROP COVER</p>
-            <h2>裁剪活动封面</h2>
+            <p className="page-eyebrow">{eyebrow}</p>
+            <h2>{title}</h2>
           </div>
           <button
             type="button"

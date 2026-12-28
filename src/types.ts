@@ -145,6 +145,9 @@ export interface MomentDetail extends HallSummary {
   protagonist: string
   protagonistNote: string
   protagonists?: MomentProtagonist[]
+  authorId?: string | null
+  authorDisplayName?: string | null
+  authorAvatarUrl?: string | null
   createdAt: string
   eventId: string
   eventMode: 'online' | 'offline'
