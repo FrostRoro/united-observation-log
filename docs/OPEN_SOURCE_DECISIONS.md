@@ -2,13 +2,16 @@
 
 格式见 `docs/OPEN_SOURCE_SOURCING.md`。只记录已经检索或评估过的方向；未评估的候选不写成结论。
 
-## 2026-12-28 — 图片前端压缩
+## 2026-12-28 — 图片前端压缩（已采用）
 
 - 需求：在上传前对 JPG/PNG/WebP 做浏览器端缩放和压缩，降低 R2 存储与首屏加载压力。
-- 候选（待评估，暂未安装）：
-  - browser-image-compression
-  - compressorjs
-  - pica
-- 结论：**暂缓实现，先建立 GitHub 选型与评估能力**；尚未修改上传流程。
-- 后续评估重点：EXIF 方向、HEIC 限制、透明通道、Web Worker、包体积、React 19 兼容性、许可证。
-- 许可证与合规备注：优先宽松许可证；仍需保留服务端 5MB 和类型校验。
+- 候选：
+  - [Donaldcwl/browser-image-compression](https://github.com/Donaldcwl/browser-image-compression)：MIT，约 1.7k stars，2.0.2；支持目标文件大小自适应、Web Worker、EXIF 方向、WebP。
+  - [fengyuanchen/compressorjs](https://github.com/fengyuanchen/compressorjs)：MIT，约 5.8k stars，1.4.0，维护活跃；但本身按固定质量压缩，要达到 1MB 目标需要额外写尺寸/质量循环。
+  - [nodeca/pica](https://github.com/nodeca/pica)：MIT，约 4.1k stars，维护活跃；优势是高画质缩放，不是按目标文件大小压缩。
+- 结论：**采用 browser-image-compression 2.0.2**，并用本地 `libURL` 替代默认的 jsDelivr CDN，避免国内网络和离线场景依赖 CDN。
+- 采用理由：直接支持 `maxSizeMB`，有 Web Worker 和 EXIF 处理，代码改动小；`compressorjs`/`pica` 需要额外实现目标文件大小循环。
+- 迁移范围：`ImageUploadField` 在调用 `apiUploadImage` 前压缩；输入上限 10MB，目标约 1MB，安全上限 2MB；服务端同步收紧到 2MB。
+- 验证方式：生成大尺寸高体积图片，在浏览器端上传，检查压缩后大小和上传结果。
+- 许可证与合规备注：MIT；保留服务端文件头和类型校验；压缩不替代内容审核。
+

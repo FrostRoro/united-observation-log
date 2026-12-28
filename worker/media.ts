@@ -2,7 +2,7 @@ import { getSessionUser } from './auth'
 import type { Env } from './env'
 import { json } from './http'
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const MAX_IMAGES_PER_DAY = 20
 
 type ImageContentType = 'image/jpeg' | 'image/png' | 'image/webp'

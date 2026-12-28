@@ -1,12 +1,17 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Icon } from './Icon'
 import { ApiError, apiUploadImage } from '../lib/api'
+import {
+  ImageCompressionError,
+  MAX_INPUT_IMAGE_BYTES,
+  compressImage,
+} from '../lib/compressImage'
 
 function uploadError(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'file_too_large':
-        return '单张图片不能超过 5MB。'
+        return '单张图片不能超过 2MB。'
       case 'unsupported_image_type':
         return '只支持 JPG、PNG 或 WebP 图片。'
       case 'upload_rate_limited':
@@ -20,6 +25,15 @@ function uploadError(error: unknown): string {
     }
   }
   return '图片上传失败，请稍后再试。'
+}
+
+function compressionError(error: unknown): string {
+  if (error instanceof ImageCompressionError) {
+    if (error.code === 'input_too_large') return '原图不能超过 10MB。'
+    if (error.code === 'output_too_large') return '压缩后仍超过 2MB，请换一张图片。'
+    return '图片处理失败，请换一张图片重试。'
+  }
+  return '图片处理失败，请换一张图片重试。'
 }
 
 export function ImageUploadField({
@@ -54,16 +68,21 @@ export function ImageUploadField({
     try {
       const uploaded: string[] = []
       for (const file of files) {
-        if (file.size > 5 * 1024 * 1024) {
-          setError('单张图片不能超过 5MB。')
+        if (file.size > MAX_INPUT_IMAGE_BYTES) {
+          setError('原图不能超过 10MB。')
           return
         }
-        const result = await apiUploadImage(file)
+        const compressed = await compressImage(file)
+        const result = await apiUploadImage(compressed)
         uploaded.push(result.url)
       }
       onChange([...value, ...uploaded])
     } catch (uploadErrorValue) {
-      setError(uploadError(uploadErrorValue))
+      setError(
+        uploadErrorValue instanceof ImageCompressionError
+          ? compressionError(uploadErrorValue)
+          : uploadError(uploadErrorValue),
+      )
     } finally {
       setBusy(false)
     }
@@ -106,7 +125,7 @@ export function ImageUploadField({
         disabled={busy || value.length >= max}
       >
         <Icon name="plus" size={14} />
-        {busy ? '正在上传…' : buttonText}
+        {busy ? '正在处理…' : buttonText}
       </button>
       {hint && <p className="field-hint">{hint}</p>}
       {error && (
