@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { TurnstileInstance } from '@marsidev/react-turnstile'
 import '../App.css'
 import './admin.css'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { Icon } from '../components/Icon'
+import { TurnstileField } from '../components/TurnstileField'
 import { ImageUploadField } from '../components/ImageUploadField'
 import { PLACE_SEARCH_HINT, PlaceSearch } from '../components/PlaceSearch'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
@@ -49,6 +51,12 @@ const errorText = (code: string): string => {
   switch (code) {
     case 'invalid_credentials':
       return '邮箱或密码不正确'
+    case 'turnstile_required':
+      return '请先完成人机验证'
+    case 'turnstile_failed':
+      return '人机验证未通过，请重试'
+    case 'turnstile_unavailable':
+      return '人机验证暂不可用，请稍后再试'
     case 'forbidden':
       return '此账号没有管理权限'
     case 'invalid_input':
@@ -79,21 +87,55 @@ function AdminLogin({
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null | undefined>(undefined)
+  const turnstileRef = useRef<TurnstileInstance | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{
+      ok: boolean
+      turnstileEnabled?: boolean
+      turnstileSiteKey?: string | null
+    }>('/api/v1/auth/config')
+      .then((payload) => {
+        if (cancelled) return
+        setTurnstileSiteKey(
+          payload.turnstileEnabled && payload.turnstileSiteKey ? payload.turnstileSiteKey : null,
+        )
+      })
+      .catch(() => {
+        if (!cancelled) setTurnstileSiteKey(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (turnstileSiteKey === null) {
+      setError(errorText('turnstile_unavailable'))
+      return
+    }
+    if (!turnstileToken) {
+      setError(errorText('turnstile_required'))
+      return
+    }
     setBusy(true)
     setError('')
     try {
       const payload = await apiRequest<{ ok: boolean; user: User }>('/api/v1/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       })
       onLogin(payload.user)
     } catch (err) {
       setError(errorText(errorCode(err)))
+      setTurnstileToken('')
+      turnstileRef.current?.reset()
     } finally {
       setBusy(false)
     }
@@ -146,6 +188,13 @@ function AdminLogin({
             required
           />
         </label>
+        <TurnstileField
+          ref={turnstileRef}
+          siteKey={turnstileSiteKey}
+          action="login"
+          theme={theme}
+          onToken={setTurnstileToken}
+        />
         {error && <p className="form-error">{error}</p>}
         <button className="primary-button" type="submit" disabled={busy}>
           {busy ? '请稍候…' : '登录'}

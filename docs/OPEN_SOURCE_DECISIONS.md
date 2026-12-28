@@ -2,6 +2,19 @@
 
 格式见 `docs/OPEN_SOURCE_SOURCING.md`。只记录已经检索或评估过的方向；未评估的候选不写成结论。
 
+## 2026-12-28 — 登录/注册人机验证（已采用）
+
+- 需求：注册与登录表单加入 Cloudflare Turnstile 人机验证，服务端校验 token；注册同时增加确认密码。
+- 候选：
+  - **Cloudflare Turnstile 官方客户端脚本 + Siteverify API**：官方维护，免费，支持托管/非交互模式、主题、语言和动作（action）；需要自己写脚本加载与重置逻辑。
+  - [marsidev/react-turnstile](https://github.com/marsidev/react-turnstile)：MIT，v1.7.0，约 882 stars，最近推送 2026-12-24；自动注入官方脚本，提供 React 组件和 `reset()`/`getResponse()` 实例方法，peer 支持 React 17/18/19，压缩后约 6.3 KB。
+  - [Le0Developer/react-turnstile](https://github.com/Le0Developer/react-turnstile)：MIT，v1.1.5，约 160 stars，最近推送 2026-01-30；更轻量，API 更简单，但维护频率和功能完整度低于 marsidev 版本。
+- 结论：**采用 `@marsidev/react-turnstile` 1.7.0 封装官方 Turnstile 组件，服务端直接调用 Cloudflare Siteverify API**。
+- 采用理由：官方方案是唯一能保证验证有效性和长期兼容性的实现基础；marsidev 封装维护活跃、支持当前 React 19，减少脚本加载、重置和 SSR/重试处理的重复代码；Le0Developer 版本功能较少且更新较慢。
+- 迁移范围：新增 `TurnstileField` 组件，主站登录/注册页和管理后台登录页接入；Worker 新增 `/api/v1/auth/config`，注册与登录接口强制校验 token；注册接口增加 `confirmPassword` 一致性校验。
+- 验证方式：使用 Cloudflare 测试 sitekey/secret 在本地验证通过/失败路径；在 staging 用真实 widget 验证注册、登录、失败后重置，以及管理后台登录。测试密钥只用于本地开发，生产与 staging 使用各自 widget。
+- 许可证与合规备注：`@marsidev/react-turnstile` 为 MIT；Turnstile 本身由 Cloudflare 提供，需在 Cloudflare 控制台创建 widget 并配置域名。Turnstile secret 仅作为 Worker secret 保存，不进入前端源码或仓库。
+
 ## 2026-12-28 — 图片前端压缩（已采用）
 
 - 需求：在上传前对 JPG/PNG/WebP 做浏览器端缩放和压缩，降低 R2 存储与首屏加载压力。

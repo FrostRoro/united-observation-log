@@ -32,6 +32,7 @@ import { handleSocialApi } from './social'
 import { recentShanghaiDates, shanghaiDate } from './traffic'
 import { uidFromIndex } from './uid'
 import { verificationPage } from './verify-page'
+import { verifyTurnstile } from './turnstile'
 
 export type { Env }
 
@@ -123,6 +124,14 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
     })
   }
 
+  if (path === '/api/v1/auth/config' && request.method === 'GET') {
+    return json({
+      ok: true,
+      turnstileEnabled: Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY),
+      turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
+    })
+  }
+
   if (path === '/api/v1/auth/providers' && request.method === 'GET') {
     return json({
       ok: true,
@@ -145,11 +154,20 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
 
   if (path === '/api/v1/auth/register') {
     if (request.method !== 'POST') return methodNotAllowed()
-    const body = await readJson<{ email?: unknown; password?: unknown; displayName?: unknown }>(request)
+    const body = await readJson<{
+      email?: unknown
+      password?: unknown
+      confirmPassword?: unknown
+      displayName?: unknown
+      turnstileToken?: unknown
+    }>(request)
     const email = normalizeEmail(body?.email)
     if (!isValidEmail(email)) return json({ ok: false, error: 'invalid_email' }, { status: 400 })
     if (!isValidPassword(body?.password)) {
       return json({ ok: false, error: 'invalid_password' }, { status: 400 })
+    }
+    if (body?.confirmPassword !== body?.password) {
+      return json({ ok: false, error: 'password_mismatch' }, { status: 400 })
     }
     if (body?.displayName !== undefined && typeof body.displayName !== 'string') {
       return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
@@ -157,6 +175,14 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
     const requestedName = typeof body?.displayName === 'string' ? body.displayName.trim() : ''
     if (Array.from(requestedName).length > 10) {
       return json({ ok: false, error: 'invalid_nickname' }, { status: 400 })
+    }
+
+    const turnstile = await verifyTurnstile(request, env, body?.turnstileToken, 'register')
+    if (!turnstile.ok) {
+      return json(
+        { ok: false, error: turnstile.code },
+        { status: turnstile.code === 'turnstile_unavailable' ? 503 : 400 },
+      )
     }
 
     const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?')
@@ -206,9 +232,19 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
 
   if (path === '/api/v1/auth/login') {
     if (request.method !== 'POST') return methodNotAllowed()
-    const body = await readJson<{ email?: unknown; password?: unknown }>(request)
+    const body = await readJson<{ email?: unknown; password?: unknown; turnstileToken?: unknown }>(
+      request,
+    )
     const email = normalizeEmail(body?.email)
     if (!email || typeof body?.password !== 'string' || !body.password) return invalidInput()
+
+    const turnstile = await verifyTurnstile(request, env, body?.turnstileToken, 'login')
+    if (!turnstile.ok) {
+      return json(
+        { ok: false, error: turnstile.code },
+        { status: turnstile.code === 'turnstile_unavailable' ? 503 : 400 },
+      )
+    }
 
     const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
       .bind(email)

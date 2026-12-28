@@ -35,7 +35,7 @@
 - 个人页显示投稿、评论、评分、打卡统计，并在地图中标出全部已打卡活动，附活动列表；可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
-- 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；
+- 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；注册需二次确认密码，注册与登录均接入 Cloudflare Turnstile 人机验证；
 - 注册后发送一次性邮箱验证邮件，个人页显示验证状态并支持重新发送；
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
 - 独立管理后台：概览、活动录入、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿和官网抓取审核）、用户列表；后台不展示活动列表和资讯列表；后台主区域可滚动，用户角色以中文显示；活动和资讯的删除已移至网站主站；
@@ -53,6 +53,8 @@ staging：`https://staging.unitedobs.com`，后台 `https://admin-staging.united
 ## 账号与权限
 
 - 登录方式：邮箱 + 密码；密码使用 PBKDF2-HMAC-SHA256 哈希存储；会话使用 HttpOnly Cookie，有效期 30 天。
+- 人机验证：注册与登录（含管理后台登录）提交前必须完成 Cloudflare Turnstile；服务端调用 Siteverify 校验 token、action 与 hostname，token 缺失、无效或验证服务不可用时拒绝登录/注册。注册另有确认密码，前后端均校验两次输入一致。
+- Turnstile 配置：生产 widget 绑定 `log.unitedobs.com` 与 `admin.unitedobs.com`，staging widget 绑定 `staging.unitedobs.com` 与 `admin-staging.unitedobs.com`；site key 写在 `cloudflare.config.ts` 的公开绑定中，secret 通过 `cf workers secrets update TURNSTILE_SECRET_KEY --worker <worker-name> --text <secret>` 写入对应 Worker。本地开发使用 Cloudflare 测试 sitekey/secret，不会触发真实挑战。
 - 邮箱验证：注册后发送验证邮件，链接 24 小时内有效且只能使用一次；验证链接由 Worker 直接处理（`/api/*` 优先进入 Worker），点击后显示验证结果页并更新账号状态；个人页在重新聚焦时刷新验证状态。未验证不阻止登录，以免影响既有账号。
 - 其他渠道：`login_identities` 表与 `GET /api/v1/auth/providers` 已预留；`POST /api/v1/auth/bind/:provider` 当前返回 `provider_not_configured`，供后续接入微信、QQ 等。
 - UID 规则：`#0000`–`#9999` 先使用纯数字；之后从第一位开始使用字母，顺序为 `#A000`–`#A999` … `#Z999`，然后 `#AA00`– …，直至 `#ZZZZ`。
@@ -88,6 +90,7 @@ staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人�
 - CLI：Cloudflare `cf` CLI（不使用 Wrangler 配置文件）
 - 数据库：Cloudflare D1
 - 邮件：Resend 模板 `verify-email`，发信域名 `mail.unitedobs.com`；Worker secret `RESEND_API_KEY`
+- 人机验证：Cloudflare Turnstile；生产与 staging 使用各自 widget，Worker secret `TURNSTILE_SECRET_KEY`，site key 由 Worker 的 `/api/v1/auth/config` 下发；本地开发使用 Turnstile 测试密钥
 - 仓储：GitHub
 
 ## 本地开发

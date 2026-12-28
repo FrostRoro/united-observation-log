@@ -34,6 +34,17 @@ export default defineConfig(({ mode }) => {
               : '',
         ),
         RESEND_API_KEY: bindings.secret(),
+        TURNSTILE_SITE_KEY: bindings.text(
+          isProduction
+            ? '0x4AAAAAAHF7K-kRgJHpg8xr'
+            : mode === 'staging'
+              ? '0x4AAAAAAHF7LJtEM00TTCD5'
+              : '1x00000000000000000000AA',
+        ),
+        TURNSTILE_SECRET_KEY:
+          isProduction || mode === 'staging'
+            ? bindings.secret()
+            : bindings.text('1x0000000000000000000000000000000AA'),
         APP_ORIGIN: bindings.text(
           isProduction
             ? 'https://log.unitedobs.com'

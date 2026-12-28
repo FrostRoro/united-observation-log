@@ -738,6 +738,31 @@
   background: var(--surface);
 }
 
+.turnstile-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 65px;
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.turnstile-field > div {
+  max-width: 100%;
+}
+
+.turnstile-status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.turnstile-status--error {
+  color: var(--error);
+}
+
 .auth-switch {
   align-self: center;
   margin-top: -2px;

@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import type { TurnstileInstance } from '@marsidev/react-turnstile'
 import { Icon } from '../components/Icon'
+import { TurnstileField } from '../components/TurnstileField'
 import { PageHeader } from '../components/PageHeader'
 import { ProfileCheckinMap } from '../components/ProfileCheckinMap'
 import { ApiError, apiRequest, errorCode } from '../lib/api'
@@ -19,6 +21,14 @@ const errorText = (code: string): string => {
       return '邮箱格式不正确'
     case 'invalid_password':
       return '密码需要 8 到 128 位'
+    case 'password_mismatch':
+      return '两次输入的密码不一致'
+    case 'turnstile_required':
+      return '请先完成人机验证'
+    case 'turnstile_failed':
+      return '人机验证未通过，请重试'
+    case 'turnstile_unavailable':
+      return '人机验证暂不可用，请稍后再试'
     case 'invalid_nickname':
       return '昵称需要 1 到 10 个字符'
     case 'invalid_input':
@@ -47,6 +57,10 @@ export function ProfilePage() {
   const [registerName, setRegisterName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null | undefined>(undefined)
+  const turnstileRef = useRef<TurnstileInstance | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [verificationStatus, setVerificationStatus] = useState<{
@@ -60,6 +74,27 @@ export function ProfilePage() {
   const [stats, setStats] = useState<MyStats | null>(null)
   const [submissions, setSubmissions] = useState<MySubmissions | null>(null)
   const [checkins, setCheckins] = useState<CheckinItem[] | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{
+      ok: boolean
+      turnstileEnabled?: boolean
+      turnstileSiteKey?: string | null
+    }>('/api/v1/auth/config')
+      .then((payload) => {
+        if (cancelled) return
+        setTurnstileSiteKey(
+          payload.turnstileEnabled && payload.turnstileSiteKey ? payload.turnstileSiteKey : null,
+        )
+      })
+      .catch(() => {
+        if (!cancelled) setTurnstileSiteKey(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -155,6 +190,18 @@ export function ProfilePage() {
       setError(errorText('invalid_nickname'))
       return
     }
+    if (mode === 'register' && password !== confirmPassword) {
+      setError(errorText('password_mismatch'))
+      return
+    }
+    if (turnstileSiteKey === null) {
+      setError(errorText('turnstile_unavailable'))
+      return
+    }
+    if (!turnstileToken) {
+      setError(errorText('turnstile_required'))
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -168,8 +215,14 @@ export function ProfilePage() {
           method: 'POST',
           body: JSON.stringify(
             mode === 'register'
-              ? { email, password, displayName: registerName.trim() || undefined }
-              : { email, password },
+              ? {
+                  email,
+                  password,
+                  confirmPassword,
+                  displayName: registerName.trim() || undefined,
+                  turnstileToken,
+                }
+              : { email, password, turnstileToken },
           ),
         },
       )
@@ -177,6 +230,8 @@ export function ProfilePage() {
       setDisplayName(payload.user.displayName)
       setAvatarUrl(payload.user.avatarUrl ?? '')
       setPassword('')
+      setConfirmPassword('')
+      setTurnstileToken('')
       setEditOpen(false)
       if (mode === 'register') {
         setVerificationStatus(
@@ -197,6 +252,8 @@ export function ProfilePage() {
       }
     } catch (err) {
       setError(errorText(errorCode(err)))
+      setTurnstileToken('')
+      turnstileRef.current?.reset()
     } finally {
       setBusy(false)
     }
@@ -294,6 +351,8 @@ export function ProfilePage() {
           onClick={() => {
             setMode('login')
             setError('')
+            setTurnstileToken('')
+            setConfirmPassword('')
           }}
         >
           <Icon name="back" size={18} />
@@ -338,6 +397,25 @@ export function ProfilePage() {
               required
             />
           </label>
+          <label className="field">
+            <span>确认密码</span>
+            <input
+              type="password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          </label>
+          <TurnstileField
+            ref={turnstileRef}
+            siteKey={turnstileSiteKey}
+            action="register"
+            onToken={setTurnstileToken}
+          />
           {error && <p className="form-error">{error}</p>}
           <button className="primary-button" type="submit" disabled={busy}>
             {busy ? '请稍候…' : '注册'}
@@ -377,6 +455,12 @@ export function ProfilePage() {
               required
             />
           </label>
+          <TurnstileField
+            ref={turnstileRef}
+            siteKey={turnstileSiteKey}
+            action="login"
+            onToken={setTurnstileToken}
+          />
           {error && <p className="form-error">{error}</p>}
           <button className="primary-button" type="submit" disabled={busy}>
             {busy ? '请稍候…' : '登录'}
@@ -387,6 +471,8 @@ export function ProfilePage() {
             onClick={() => {
               setMode('register')
               setError('')
+              setTurnstileToken('')
+              setConfirmPassword('')
             }}
           >
             注册一个新账号

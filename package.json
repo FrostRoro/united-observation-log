@@ -17,6 +17,7 @@
     "github:sourcing": "node scripts/github-search.mjs"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "1.7.0",
     "browser-image-compression": "^2.0.2",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
