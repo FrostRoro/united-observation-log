@@ -666,7 +666,7 @@ export async function handleSocialApi(
            (id, title, description, category, mode, city, venue, lat, lng, event_date,
             start_time, end_time, timezone, host, attendees, published, created_at, updated_at,
             group_name, group_number, group_link, character_tag, author_id, cover_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
         .bind(
           id,
