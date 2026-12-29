@@ -37,7 +37,7 @@ import { verifyTurnstile } from './turnstile'
 
 export type { Env }
 
-const APP_VERSION = 'V0.2-0018'
+const APP_VERSION = 'V0.2-0019'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
