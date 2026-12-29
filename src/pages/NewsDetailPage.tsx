@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import Lightbox from 'yet-another-react-lightbox'
+import 'yet-another-react-lightbox/styles.css'
 import { NewsEditSheet } from '../components/ContentEditSheets'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
@@ -32,6 +34,7 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
   const [state, setState] = useState<NewsState>({ status: 'loading' })
   const [editOpen, setEditOpen] = useState(false)
   const [manageError, setManageError] = useState('')
+  const [imageIndex, setImageIndex] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -59,6 +62,8 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
       cancelled = true
     }
   }, [newsId])
+
+  const detailImages = state.status === 'ready' ? parseImages(state.item.images) : []
 
   const goBack = () => {
     if (window.history.length > 1) window.history.back()
@@ -158,14 +163,31 @@ export function NewsDetailPage({ newsId }: { newsId: string }) {
             <img className="news-article-cover" src={state.item.cover_url} alt="" />
           )}
           <p className="news-article-body">{state.item.body || state.item.excerpt}</p>
-          {state.item.section === 'community' && parseImages(state.item.images).length > 0 && (
+          {state.item.section === 'community' && detailImages.length > 0 && (
             <div className="friend-image-grid">
-              {parseImages(state.item.images).map((url, index) => (
-                <img key={`${url}-${index}`} src={url} alt="" loading="lazy" />
+              {detailImages.map((url, index) => (
+                <button
+                  key={`${url}-${index}`}
+                  type="button"
+                  className="friend-image-button"
+                  onClick={() => setImageIndex(index)}
+                  aria-label={`查看第 ${index + 1} 张大图`}
+                >
+                  <img src={url} alt="" loading="lazy" />
+                </button>
               ))}
             </div>
           )}
         </article>
+      )}
+
+      {imageIndex !== null && detailImages.length > 0 && (
+        <Lightbox
+          open
+          index={imageIndex}
+          close={() => setImageIndex(null)}
+          slides={detailImages.map((src) => ({ src }))}
+        />
       )}
 
       {state.status === 'ready' && editOpen && (

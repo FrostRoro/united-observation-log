@@ -10,7 +10,7 @@ import { ApiError, apiRequest, errorCode } from '../lib/api'
 import { APP_VERSION } from '../lib/version'
 import type { CheckinItem, MyStats, MySubmissions, User } from '../types'
 
-type AuthMode = 'login' | 'register'
+type AuthMode = 'login' | 'register' | 'forgot'
 
 const errorText = (code: string): string => {
   switch (code) {
@@ -39,7 +39,15 @@ const errorText = (code: string): string => {
     case 'verification_rate_limited':
       return '验证邮件发送过于频繁，请稍后再试'
     case 'email_send_failed':
-      return '验证邮件发送失败，请稍后再试'
+      return '邮件发送失败，请稍后再试'
+    case 'invalid_reset_code':
+      return '验证码不正确，请重新输入'
+    case 'reset_code_expired':
+      return '验证码已过期，请重新发送'
+    case 'reset_code_too_many_attempts':
+      return '验证码错误次数过多，请重新发送'
+    case 'reset_rate_limited':
+      return '验证码发送过于频繁，请稍后再试'
     case 'network_error':
       return '网络异常，请稍后再试'
     default:
@@ -64,6 +72,9 @@ export function ProfilePage() {
   const turnstileRef = useRef<TurnstileInstance | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  const [resetSent, setResetSent] = useState(false)
+  const [resetNotice, setResetNotice] = useState('')
   const [verificationStatus, setVerificationStatus] = useState<{
     kind: 'success' | 'error'
     message: string
@@ -234,6 +245,7 @@ export function ProfilePage() {
       setPassword('')
       setConfirmPassword('')
       setTurnstileToken('')
+      setResetNotice('')
       setEditOpen(false)
       if (mode === 'register') {
         setVerificationStatus(
@@ -256,6 +268,64 @@ export function ProfilePage() {
       setError(errorText(errorCode(err)))
       setTurnstileToken('')
       turnstileRef.current?.reset()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendResetCode = async () => {
+    if (!email.trim()) {
+      setError(errorText('invalid_email'))
+      return
+    }
+    setBusy(true)
+    setError('')
+    setResetNotice('')
+    try {
+      await apiRequest('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      setResetSent(true)
+      setResetNotice('如果该邮箱已注册，验证码已发送。请查收邮箱，验证码 10 分钟内有效。')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (password !== confirmPassword) {
+      setError(errorText('password_mismatch'))
+      return
+    }
+    if (!/^\d{6}$/.test(resetCode.trim())) {
+      setError('请输入 6 位邮箱验证码')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/v1/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: email.trim(),
+          code: resetCode.trim(),
+          password,
+          confirmPassword,
+        }),
+      })
+      setPassword('')
+      setConfirmPassword('')
+      setResetCode('')
+      setResetSent(false)
+      setError('')
+      setMode('login')
+      setResetNotice('密码已修改，请使用新密码登录。')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
     } finally {
       setBusy(false)
     }
@@ -340,6 +410,110 @@ export function ProfilePage() {
       <section className="page">
         <PageHeader eyebrow="MY LOG" title="我的" />
         <p className="loading-line">正在读取…</p>
+      </section>
+    )
+  }
+
+  if (!user && mode === 'forgot') {
+    return (
+      <section className="page profile-page">
+        <button
+          type="button"
+          className="detail-back"
+          onClick={() => {
+            setMode('login')
+            setError('')
+            setResetNotice('')
+            setResetSent(false)
+            setResetCode('')
+            setPassword('')
+            setConfirmPassword('')
+          }}
+        >
+          <Icon name="back" size={18} />
+          返回登录
+        </button>
+        <PageHeader eyebrow="RESET PASSWORD" title="找回密码" />
+
+        <form className="auth-card" onSubmit={submitReset}>
+          <p className="field-hint">
+            先验证账号邮箱，再设置新密码。验证码会在 10 分钟内失效。
+          </p>
+          <label className="field">
+            <span>邮箱</span>
+            <input
+              type="email"
+              name="reset-email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={sendResetCode}
+            disabled={busy}
+          >
+            {busy && !resetSent ? '正在发送…' : resetSent ? '重新发送验证码' : '发送邮箱验证码'}
+          </button>
+          {resetNotice && (
+            <p className="form-success" role="status">
+              {resetNotice}
+            </p>
+          )}
+          {resetSent && (
+            <>
+              <label className="field">
+                <span>邮箱验证码</span>
+                <input
+                  type="text"
+                  name="reset-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={resetCode}
+                  onChange={(event) => setResetCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  maxLength={6}
+                  placeholder="6 位数字"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>新密码</span>
+                <input
+                  type="password"
+                  name="reset-password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={8}
+                  maxLength={128}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>确认新密码</span>
+                <input
+                  type="password"
+                  name="reset-confirm-password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  minLength={8}
+                  maxLength={128}
+                  required
+                />
+              </label>
+            </>
+          )}
+          {error && <p className="form-error">{error}</p>}
+          {resetSent && (
+            <button className="primary-button" type="submit" disabled={busy}>
+              {busy ? '请稍候…' : '修改密码'}
+            </button>
+          )}
+        </form>
       </section>
     )
   }
@@ -432,6 +606,12 @@ export function ProfilePage() {
       <section className="page profile-page">
         <PageHeader eyebrow="MY LOG" title="我的" />
 
+        {resetNotice && (
+          <p className="form-success" role="status">
+            {resetNotice}
+          </p>
+        )}
+
         <form className="auth-card" onSubmit={submitAuth}>
           <label className="field">
             <span>邮箱</span>
@@ -467,18 +647,36 @@ export function ProfilePage() {
           <button className="primary-button" type="submit" disabled={busy}>
             {busy ? '请稍候…' : '登录'}
           </button>
-          <button
-            type="button"
-            className="auth-switch"
-            onClick={() => {
-              setMode('register')
-              setError('')
-              setTurnstileToken('')
-              setConfirmPassword('')
-            }}
-          >
-            注册一个新账号
-          </button>
+          <div className="auth-links">
+            <button
+              type="button"
+              className="auth-switch"
+              onClick={() => {
+                setMode('forgot')
+                setError('')
+                setResetNotice('')
+                setResetSent(false)
+                setResetCode('')
+                setPassword('')
+                setConfirmPassword('')
+              }}
+            >
+              忘记密码
+            </button>
+            <button
+              type="button"
+              className="auth-switch"
+              onClick={() => {
+                setMode('register')
+                setError('')
+                setResetNotice('')
+                setTurnstileToken('')
+                setConfirmPassword('')
+              }}
+            >
+              注册一个新账号
+            </button>
+          </div>
         </form>
       </section>
     )

@@ -5809,3 +5809,247 @@
 .hall-score--left {
   gap: 4px;
 }
+
+.auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: -2px;
+}
+
+.auth-links .auth-switch {
+  margin-top: 0;
+}
+
+/* Community image lightbox trigger */
+.friend-image-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--chip-bg);
+  cursor: zoom-in;
+}
+
+.friend-image-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--motion-fast, 130ms) var(--motion-ease, ease);
+}
+
+.friend-image-button:hover img,
+.friend-image-button:focus-visible img {
+  transform: scale(1.03);
+}
+
+/* Ultra-narrow phones: keep controls and cards from stacking or clipping */
+@media (max-width: 360px) {
+  .app-topbar {
+    padding: 12px 12px 10px;
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .brand-kicker {
+    display: none;
+  }
+
+  .brand-copy {
+    min-width: 0;
+  }
+
+  .brand-copy strong {
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .topbar-actions .icon-button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-main {
+    padding-inline: 10px;
+  }
+
+  .page {
+    padding-top: 12px;
+  }
+
+  .page-header {
+    margin-bottom: 14px;
+  }
+
+  .page-header h1 {
+    font-size: 29px;
+    line-height: 1.08;
+  }
+
+  .page-eyebrow {
+    font-size: 8px;
+  }
+
+  .form-grid-two,
+  .form-grid-three {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid-three .field:first-child {
+    grid-column: auto;
+  }
+
+  .hall-card {
+    padding: 12px;
+  }
+
+  .hall-card-main {
+    gap: 8px;
+  }
+
+  .hall-main {
+    gap: 5px;
+    padding: 0;
+  }
+
+  .hall-card--with-image .hall-card-main {
+    padding-right: 29%;
+  }
+
+  .hall-card-visual {
+    width: 29%;
+  }
+
+  .hall-protagonist {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .hall-event-title {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .hall-meta {
+    font-size: 9px;
+    line-height: 1.45;
+  }
+
+  .hall-score b {
+    font-size: 20px;
+  }
+
+  .hall-score small {
+    font-size: 8px;
+  }
+
+  .event-card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .event-cover {
+    width: 50px;
+    height: 50px;
+  }
+
+  .event-side {
+    width: 36px;
+  }
+
+  .news-card {
+    gap: 8px;
+    padding: 11px;
+  }
+
+  .news-card-cover {
+    width: 64px;
+    height: 64px;
+  }
+
+  .news-cta {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .news-cta h2 {
+    font-size: 14px;
+  }
+
+  .news-cta-button {
+    min-width: 0;
+    padding-inline: 12px;
+    font-size: 11px;
+  }
+
+  .filter-chip {
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .activities-head-actions {
+    height: auto;
+    gap: 6px;
+  }
+
+  .map-calendar-link,
+  .map-online-link {
+    top: 10px;
+    right: 10px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .map-online-link {
+    top: 46px;
+  }
+
+  .day-empty-actions .secondary-button {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .profile-sheet {
+    padding-inline: 14px;
+  }
+
+  .image-crop-dialog {
+    padding: 12px;
+  }
+
+  .image-crop-actions {
+    flex-wrap: wrap;
+  }
+
+  .image-crop-actions .primary-button {
+    min-width: 0;
+  }
+
+  .auth-card {
+    padding: 14px;
+  }
+}

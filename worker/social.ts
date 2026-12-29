@@ -18,6 +18,9 @@ const invalidInput = () => json({ ok: false, error: 'invalid_input' }, { status:
 
 const ALLOWED_NEWS_CATEGORIES = ['同人', '返图', '指南', '闲谈']
 
+const canPublishWithoutReview = (user: { role: string }): boolean =>
+  user.role === 'admin' || user.role === 'moderator'
+
 interface EntryStats {
   ratingCount: number
   ratingAverage: number | null
@@ -524,6 +527,47 @@ export async function handleSocialApi(
     if (!event) return json({ ok: false, error: 'event_not_found' }, { status: 404 })
 
     const id = crypto.randomUUID()
+    if (canPublishWithoutReview(user)) {
+      const now = new Date().toISOString()
+      await env.DB.prepare(
+        `INSERT INTO moment_entries
+           (id, event_id, author_id, title, detail, protagonist, protagonist_note,
+            protagonist_user_id, tag, score, status, created_at, updated_at, image_url)
+         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 0, 'published', ?, ?, ?)`,
+      )
+        .bind(
+          id,
+          eventId,
+          payload?.anonymous === true ? null : user.id,
+          title,
+          body || title,
+          firstProtagonist?.name ?? '',
+          firstProtagonist?.userId ?? null,
+          tag,
+          now,
+          now,
+          imageUrl || null,
+        )
+        .run()
+      for (const protagonist of protagonists) {
+        let name = protagonist.name
+        if (!name && protagonist.userId) {
+          const target = await env.DB.prepare(
+            'SELECT display_name FROM users WHERE id = ?',
+          )
+            .bind(protagonist.userId)
+            .first<{ display_name: string }>()
+          name = target?.display_name ?? ''
+        }
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO moment_protagonists (entry_id, user_id, name, created_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+          .bind(id, protagonist.userId, name, now)
+          .run()
+      }
+      return json({ ok: true, id, status: 'published' }, { status: 201 })
+    }
     await env.DB.prepare(
       `INSERT INTO moment_submissions
          (id, user_id, event_id, title, body, tag, anonymous,
@@ -615,6 +659,58 @@ export async function handleSocialApi(
     }
 
     const id = crypto.randomUUID()
+    const now = new Date().toISOString()
+    if (canPublishWithoutReview(user)) {
+      await env.DB.prepare(
+        `INSERT INTO events
+           (id, title, description, category, mode, city, venue, lat, lng, event_date,
+            start_time, end_time, timezone, host, attendees, published, created_at, updated_at,
+            group_name, group_number, group_link, character_tag, author_id, cover_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CST', ?, 0, 1, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+        .bind(
+          id,
+          title,
+          description,
+          category,
+          mode,
+          city,
+          venue,
+          hasLat ? payload?.lat : null,
+          hasLng ? payload?.lng : null,
+          eventDate,
+          startTime,
+          endTime,
+          host,
+          now,
+          now,
+          groupName || null,
+          groupNumber || null,
+          groupLink || null,
+          characterTag,
+          user.id,
+          coverUrl || null,
+        )
+        .run()
+      if (hasLat && hasLng) {
+        await env.DB.prepare(
+          `INSERT INTO event_locations
+             (id, event_id, name, lat, lng, sort_order, is_primary, created_at)
+           VALUES (?, ?, ?, ?, ?, 0, 1, ?)`,
+        )
+          .bind(
+            `loc-${id}`,
+            id,
+            venue || city || '活动地点',
+            payload?.lat,
+            payload?.lng,
+            now,
+          )
+          .run()
+      }
+      return json({ ok: true, id, status: 'published' }, { status: 201 })
+    }
+
     await env.DB.prepare(
       `INSERT INTO event_submissions
          (id, user_id, title, description, category, mode, city, venue, lat, lng,
@@ -675,6 +771,31 @@ export async function handleSocialApi(
     }
 
     const id = crypto.randomUUID()
+    if (canPublishWithoutReview(user)) {
+      const now = new Date().toISOString()
+      await env.DB.prepare(
+        `INSERT INTO news_posts
+           (id, section, category, title, excerpt, body, source, official, pinned, status,
+            published_at, created_at, updated_at, character_tag, author_id, cover_url, images)
+         VALUES (?, 'community', ?, ?, ?, ?, '社区投稿', 0, 0, 'published', ?, ?, ?, ?, ?, ?, ?)`,
+      )
+        .bind(
+          id,
+          category,
+          title,
+          body.slice(0, 120),
+          body,
+          now,
+          now,
+          now,
+          characterTag,
+          user.id,
+          images[0] ?? null,
+          JSON.stringify(images),
+        )
+        .run()
+      return json({ ok: true, id, status: 'published' }, { status: 201 })
+    }
     await env.DB.prepare(
       `INSERT INTO news_submissions
          (id, user_id, category, title, body, character_tag, status, created_at, images, cover_url)

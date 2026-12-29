@@ -43,3 +43,13 @@
 - 额外校验：动态 WebP 在打开裁剪弹窗之前即被拒绝，服务端也做 APNG / 动画 WebP 检测。
 - 许可证与合规备注：MIT；依赖 normalize-wheel；保留裁剪前静态图校验。
 
+## 2026-12-29 — 社区动态图片大图预览
+
+- 需求：社区动态详情页的图片可点击查看大图，支持触屏滑动和键盘关闭。
+- 候选：
+  - [yet-another-react-lightbox](https://github.com/igordanchenko/yet-another-react-lightbox)：MIT，3.33.3，约 2.8k stars；支持 React 19，零运行时依赖，包体积约 253KB。
+  - [react-photo-view](https://github.com/MinJieLiu/react-photo-view)：Apache-2.0，1.2.7，约 1.9k stars；支持手势和缩放，但历史 issue 较多。
+  - [react-spring-lightbox](https://github.com/tim-soft/react-spring-lightbox)：MIT，约 246 stars；依赖 react-spring，性能与包体积成本更高。
+- 结论：**采用 yet-another-react-lightbox 3.33.3**，仅在社区动态详情页按需加载，使用基础图片浏览能力和滑动手势。
+- 许可证与合规备注：MIT；无运行时依赖；保留原有图片压缩与上传限制，不改变图片存储。
+

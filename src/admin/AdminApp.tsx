@@ -22,12 +22,10 @@ import type {
   User,
 } from '../types'
 
-type AdminSection = 'overview' | 'events' | 'news' | 'review' | 'users'
+type AdminSection = 'overview' | 'review' | 'users'
 
 const sections: Array<{ key: AdminSection; label: string }> = [
   { key: 'overview', label: '概览' },
-  { key: 'events', label: '活动' },
-  { key: 'news', label: '资讯' },
   { key: 'review', label: '审核' },
   { key: 'users', label: '用户' },
 ]
@@ -352,7 +350,7 @@ const emptyEvent: EventFormState = {
   coverUrl: '',
 }
 
-function EventsSection() {
+export function EventsSection() {
   const [version, setVersion] = useState(0)
   const { status, items } = useCollection<AdminEventItem>('/api/v1/admin/events', version)
   const [form, setForm] = useState<EventFormState>(emptyEvent)
@@ -931,7 +929,7 @@ const emptyNews: NewsFormState = {
   coverUrl: '',
 }
 
-function NewsSection() {
+export function NewsSection() {
   const [form, setForm] = useState<NewsFormState>(emptyNews)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -1493,8 +1491,6 @@ function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
         </nav>
         <main className="admin-main">
           {section === 'overview' && <AdminOverview />}
-          {section === 'events' && <EventsSection />}
-          {section === 'news' && <NewsSection />}
           {section === 'review' && <ReviewSection />}
           {section === 'users' && <UsersSection />}
         </main>

@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CharacterFilter } from '../components/CharacterPicker'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
+import { NewsPublishSheet } from '../components/SubmissionSheet'
+import { apiRequest } from '../lib/api'
 import { useCollection } from '../lib/useCollection'
-import type { NewsItem } from '../types'
+import type { NewsItem, User } from '../types'
 
 function shortDate(value: string): string {
   return value.slice(5, 10).replace('-', '.')
@@ -11,7 +13,23 @@ function shortDate(value: string): string {
 
 export function NewsPage() {
   const [characterFilter, setCharacterFilter] = useState('all')
+  const [canPublish, setCanPublish] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
   const { status, items } = useCollection<NewsItem>('/api/v1/news?section=activity')
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; user: User }>('/api/v1/me')
+      .then((payload) => {
+        if (!cancelled) {
+          setCanPublish(payload.user.role === 'admin' || payload.user.role === 'moderator')
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const filteredItems = items.filter(
     (item) => characterFilter === 'all' || (item.character_tag || '综合') === characterFilter,
   )
@@ -19,6 +37,22 @@ export function NewsPage() {
   return (
     <section className="page news-page">
       <PageHeader eyebrow="TRANSMISSIONS" title="资讯" />
+
+      {canPublish && (
+        <section className="news-cta">
+          <div>
+            <p className="page-eyebrow">OFFICIAL NEWS</p>
+            <h2>发布官方资讯</h2>
+          </div>
+          <button
+            type="button"
+            className="primary-button news-cta-button"
+            onClick={() => setPublishOpen(true)}
+          >
+            发布资讯
+          </button>
+        </section>
+      )}
 
       <div className="page-filter-row">
         <CharacterFilter value={characterFilter} onChange={setCharacterFilter} />
@@ -52,6 +86,16 @@ export function NewsPage() {
             </a>
           ))}
         </div>
+      )}
+
+      {publishOpen && (
+        <NewsPublishSheet
+          onClose={() => setPublishOpen(false)}
+          onSubmitted={() => {
+            setPublishOpen(false)
+            window.location.reload()
+          }}
+        />
       )}
     </section>
   )

@@ -28,6 +28,7 @@ import { json, readJson } from './http'
 import { canManageContent, handleContentApi } from './content'
 import { cleanMediaUrl, cleanMediaUrls, handleMediaApi } from './media'
 import { computeDeityScore } from './score'
+import { requestPasswordReset, resetPasswordWithCode } from './passwordReset'
 import { handleSocialApi } from './social'
 import { recentShanghaiDates, shanghaiDate } from './traffic'
 import { uidFromIndex } from './uid'
@@ -228,6 +229,51 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
       { ok: true, user: toPublicUser(user), verificationEmailSent },
       { status: 201, headers: { 'Set-Cookie': sessionCookie(request, token, SESSION_TTL_MS / 1000) } },
     )
+  }
+
+  if (path === '/api/v1/auth/forgot-password') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const body = await readJson<{ email?: unknown }>(request)
+    if (!body) return invalidInput()
+    const result = await requestPasswordReset(env, body.email)
+    if (result.ok) return json({ ok: true })
+    if (result.error === 'invalid_email') {
+      return json({ ok: false, error: 'invalid_email' }, { status: 400 })
+    }
+    if (result.error === 'reset_rate_limited') {
+      const retryAfter = result.retryAfterSeconds ?? 60
+      return json(
+        { ok: false, error: 'reset_rate_limited', retryAfterSeconds: retryAfter },
+        { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+      )
+    }
+    return json({ ok: false, error: 'email_send_failed' }, { status: 502 })
+  }
+
+  if (path === '/api/v1/auth/reset-password') {
+    if (request.method !== 'POST') return methodNotAllowed()
+    const body = await readJson<{
+      email?: unknown
+      code?: unknown
+      password?: unknown
+      confirmPassword?: unknown
+    }>(request)
+    if (!body) return invalidInput()
+    if (body.password !== body.confirmPassword) {
+      return json({ ok: false, error: 'password_mismatch' }, { status: 400 })
+    }
+    const result = await resetPasswordWithCode(env, body.email, body.code, body.password)
+    if (result.ok) return json({ ok: true })
+    if (result.error === 'reset_code_too_many_attempts') {
+      return json({ ok: false, error: 'reset_code_too_many_attempts' }, { status: 429 })
+    }
+    if (result.error === 'reset_code_expired') {
+      return json({ ok: false, error: 'reset_code_expired' }, { status: 400 })
+    }
+    if (result.error === 'invalid_password') {
+      return json({ ok: false, error: 'invalid_password' }, { status: 400 })
+    }
+    return json({ ok: false, error: 'invalid_reset_code' }, { status: 400 })
   }
 
   if (path === '/api/v1/auth/login') {

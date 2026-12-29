@@ -6,7 +6,7 @@
 
 > 非官方粉丝项目，与 KAMITSUBAKI STUDIO 及 THINKR 无关。项目中的活动、用户、评论、评分与资讯均为演示或用户生成内容，正式上线前需完成内容审核与合规确认。
 
-> 当前正式版本：**V0.2-0018**（2026-12-29）。首个正式版本为 V0.1-1222，当前版本包含多神人、事件认领、角色标签、活动打卡、线上活动详情、活动评分与评论、管理后台优化与流量统计、邮箱验证直达修复、主站内容修改/删除能力、后台不再展示活动/资讯列表、主站发布/修改活动时的地点搜索定位与统一提示样式、代码和内容的公开许可、神椿官网内容抓取审核入口，以及注册确认密码与 Cloudflare Turnstile 人机验证。
+> 当前正式版本：**V0.2-0019**（2026-12-29）。首个正式版本为 V0.1-1222，当前版本包含多神人、事件认领、角色标签、活动打卡、线上活动详情、活动评分与评论、管理后台优化与流量统计、邮箱验证直达修复、主站内容修改/删除能力、主站发布/修改活动时的地点搜索定位与统一提示样式、代码和内容的公开许可、神椿官网内容抓取审核入口、注册确认密码与 Cloudflare Turnstile 人机验证、有权限用户直接发布、邮箱验证码找回密码、社区动态图片大图预览，以及超窄屏适配与统一轻量动画。
 
 ## 当前状态
 
@@ -14,9 +14,9 @@
 
 - React + Vite + TypeScript 前端，包含五个主导航：活动、神人榜、地图、资讯、我的；
 - 默认进入地图页；移动端使用底部导航，PC 端使用独立宽屏布局与横幅地图；
-- 地图页为全页地图：顶部活动筛选、左侧缩放，底部活动信息浮窗；点击浮窗或点位进入活动详情；底图使用天地图（矢量底图 + 注记），天地图请求失败时自动回退 OpenStreetMap；
+- 地图页为全页地图：左侧缩放，底部活动信息浮窗；点击浮窗或点位进入活动详情；底图使用天地图（矢量底图 + 注记），天地图请求失败时自动回退 OpenStreetMap；
 - 活动页提供**日历 / 时间轴**两种视图、分类筛选、月份切换与日期选择；日历和时间轴展示数据库中的全部活动（含线上活动）；“今天”按钮已移除，视图切换按钮位于页头；
-- 活动页提供“发布活动”入口，登录用户提交后进入后台审核；审核通过后自动生成活动，线上活动和线下活动均可提交；
+- 活动页提供“发布活动”入口：普通用户提交后进入后台审核；管理员和协管员直接发布，线上活动和线下活动均可提交；
 - 发布活动和后台活动点位均支持地点搜索：输入地点名称后由天地图搜索返回候选地点，自动填入名称、城市和经纬度；
 - 活动详情页使用演示版风格的渐变封面、标签、日期时间地点、本期神人榜与活动介绍；同人活动可展示活动群名称、群号和 QQ 群分享链接；
 - 神人榜条目可进入神人事件详情页，查看事件信息、评分、态度与评论，并关联到活动；
@@ -28,21 +28,21 @@
 - 所有下拉选择框统一为圆角矩形样式；
 - 左上角品牌 Logo 已更换为指定图形，置于浅蓝紫渐变圆角矩形中；站点 favicon 同步更新；
 - 首页开场动画已制作静态预览 `preview/intro.html`：观测站 logo 扫描展开、联合观测日志标题、星图与轨道线；确认后再接入正式首页；
-- 资讯支持社区动态投稿与详情页；线上观测页展示线上活动并接入活动日历和时间轴；
+- 资讯支持社区动态投稿与详情页，动态图片可在详情页点开大图预览；线上观测页展示线上活动并接入活动日历和时间轴；管理员和协管员可在资讯页直接发布官方资讯；
 - 活动详情页支持登录用户打卡，打卡计入个人数据；同一活动每人只记录一次；
 - 线上活动已作为正式活动数据展示：活动日历和时间轴中的线上活动、线上观测页中的活动卡片都可以进入活动详情页；
 - 每个活动详情页下方提供评分与评论区：5 星评分、❤️ / 👍 / 🤔 / 😭 / 😐 五个态度、登录用户评论；评分与评论计入个人数据；
 - 个人页显示投稿、评论、评分、打卡统计，并在地图中标出全部已打卡活动，附活动列表；可查看自己的投稿审核进度，并显示“自愿赞助、成本公开”说明；
 - 深色 / 浅色双主题，默认浅色；切换时从按钮位置做圆形扩散过渡并记住选择；
 - 顶部“非官方粉丝项目”小框已移除；
-- 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；注册需二次确认密码，注册与登录均接入 Cloudflare Turnstile 人机验证；
+- 邮箱 + 密码注册登录、HttpOnly 会话、默认昵称与 UID 分配；注册需二次确认密码，注册与登录均接入 Cloudflare Turnstile 人机验证；登录页提供“忘记密码”，通过邮箱验证码验证邮箱后设置新密码；
 - 注册后发送一次性邮箱验证邮件，个人页显示验证状态并支持重新发送；
 - “我的”为档案页，昵称和头像地址在点击“编辑资料”后打开的半幅抽屉中修改；
-- 独立管理后台：概览、活动录入、活动点位、同人活动群、资讯录入、投稿审核（含活动投稿和官网抓取审核）、用户列表；后台不展示活动列表和资讯列表；后台主区域可滚动，用户角色以中文显示；活动和资讯的删除已移至网站主站；
+- 独立管理后台：概览、投稿审核（含活动投稿、神人榜、资讯和官网抓取审核）、用户列表；活动、资讯、神人榜的新增和修改全部在网站主站完成，后台只审核，不再保留活动、资讯的添加功能；后台主区域可滚动，用户角色以中文显示；
 - 网站主站详情页提供修改/删除：发布人、管理员和协管员可以修改或删除活动、资讯和神人事件；发布和修改活动时均支持天地图地点搜索、统一的圆角输入框和地标搜索提示，自动填入场地和经纬度，并同步主位置；
 - 概览按“总数/待审数”展示活动、资讯和神人榜（总数不计待审），并展示今日访问量、今日访客、累计访问量及近 7 日访问量；
 - Cloudflare Workers API：健康检查、公开只读接口、账号接口与管理接口；
-- staging / production 两套 D1 数据库；production 为当前正式版本 V0.2-0018，staging 与其保持同步；
+- staging / production 两套 D1 数据库；production 为当前正式版本 V0.2-0019，staging 与其保持同步；
 - `cf` CLI 工程配置，按 `mode` 绑定不同 Worker 与 D1；
 - GitHub Actions：CI、staging 自动部署、production 手动发布。
 
@@ -81,7 +81,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 与 staging 均为 V0.2-0018，D1 均已应用 `0001`–`0014` 迁移。production 用户 UID 继续按现有顺序分配。
+当前部署状态：production 与 staging 均为 V0.2-0019，D1 均已应用 `0001`–`0017` 迁移。production 用户 UID 继续按现有顺序分配。
 
 ## 技术栈
 
@@ -89,7 +89,7 @@ staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人�
 - 部署：Cloudflare Workers + Workers Static Assets
 - CLI：Cloudflare `cf` CLI（不使用 Wrangler 配置文件）
 - 数据库：Cloudflare D1
-- 邮件：Resend 模板 `verify-email`，发信域名 `mail.unitedobs.com`；Worker secret `RESEND_API_KEY`
+- 邮件：Resend 模板 `verify-email` 与密码重置验证码邮件，发信域名 `mail.unitedobs.com`；Worker secret `RESEND_API_KEY`
 - 人机验证：Cloudflare Turnstile；生产与 staging 使用各自 widget，Worker secret `TURNSTILE_SECRET_KEY`，site key 由 Worker 的 `/api/v1/auth/config` 下发；本地开发使用 Turnstile 测试密钥
 - 仓储：GitHub
 
@@ -174,7 +174,7 @@ united-observation-log/
 
 - 统一使用 `/api/v1/...` 前缀；
 - 公开读取：`GET /api/v1/health`、`GET /api/v1/events`、`GET /api/v1/events/:id`、`GET /api/v1/news?section=activity|community`、`GET /api/v1/news/:id`、`GET /api/v1/hall`、`GET /api/v1/hall/:id`；
-- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
+- 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`POST /api/v1/auth/forgot-password`、`POST /api/v1/auth/reset-password`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
 - 账号：注册页可直接设置昵称（最长 10 个字符，留空使用默认昵称）；登录后“我的”页面以“昵称#UID”显示，例如“霜洛#0000”；
 - 账号：`GET /api/v1/users/search?q=昵称或UID` 供登录用户搜索神人候选人；
 - 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/events/:id/checkin`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；

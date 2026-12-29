@@ -251,7 +251,7 @@ export function MomentSubmitSheet({
     setBusy(true)
     setError('')
     try {
-      await apiRequest<{ ok: boolean }>('/api/v1/submissions/moment', {
+      const result = await apiRequest<{ ok: boolean; status?: string }>('/api/v1/submissions/moment', {
         method: 'POST',
         body: JSON.stringify({
           eventId,
@@ -265,7 +265,11 @@ export function MomentSubmitSheet({
           imageUrl: images[0] ?? '',
         }),
       })
-      onSubmitted('投稿已提交，等待管理员审核。')
+      onSubmitted(
+        result.status === 'published'
+          ? '神人事件已发布。'
+          : '投稿已提交，等待管理员审核。',
+      )
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -538,11 +542,15 @@ export function NewsSubmitSheet({
     setBusy(true)
     setError('')
     try {
-      await apiRequest<{ ok: boolean }>('/api/v1/submissions/news', {
+      const result = await apiRequest<{ ok: boolean; status?: string }>('/api/v1/submissions/news', {
         method: 'POST',
         body: JSON.stringify({ title: title.trim(), body: body.trim(), category, characters, images }),
       })
-      onSubmitted('投稿已提交，等待管理员审核。')
+      onSubmitted(
+        result.status === 'published'
+          ? '动态已发布。'
+          : '投稿已提交，等待管理员审核。',
+      )
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -666,7 +674,7 @@ export function EventSubmitSheet({
     setBusy(true)
     setError('')
     try {
-      await apiRequest<{ ok: boolean; id: string; status: string }>('/api/v1/submissions/event', {
+      const result = await apiRequest<{ ok: boolean; id: string; status: string }>('/api/v1/submissions/event', {
         method: 'POST',
         body: JSON.stringify({
           title: title.trim(),
@@ -688,7 +696,11 @@ export function EventSubmitSheet({
           coverUrl: cover[0] ?? '',
         }),
       })
-      onSubmitted('活动已提交，后台审核通过后会出现在活动日历。')
+      onSubmitted(
+        result.status === 'published'
+          ? '活动已发布。'
+          : '活动已提交，后台审核通过后会出现在活动日历。',
+      )
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) setError('请先登录后再投稿。')
@@ -877,6 +889,129 @@ export function EventSubmitSheet({
           </label>
         </>
       )}
+    </SheetShell>
+  )
+}
+
+export function NewsPublishSheet({
+  onClose,
+  onSubmitted,
+}: {
+  onClose: () => void
+  onSubmitted: (message: string) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState('资讯')
+  const [excerpt, setExcerpt] = useState('')
+  const [body, setBody] = useState('')
+  const [source, setSource] = useState('联合观测站')
+  const [characters, setCharacters] = useState<string[]>([])
+  const [cover, setCover] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
+    if (title.trim().length < 4) {
+      setError('标题至少需要 4 个字。')
+      return
+    }
+    if (body.trim().length < 4) {
+      setError('正文至少需要 4 个字。')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/v1/admin/news', {
+        method: 'POST',
+        body: JSON.stringify({
+          section: 'activity',
+          category: category.trim() || '资讯',
+          title: title.trim(),
+          excerpt: excerpt.trim(),
+          body: body.trim(),
+          source: source.trim() || '联合观测站',
+          official: true,
+          pinned: false,
+          characters,
+          coverUrl: cover[0] ?? '',
+          images: [],
+        }),
+      })
+      onSubmitted('资讯已发布。')
+    } catch (publishError) {
+      if (publishError instanceof ApiError) {
+        if (publishError.status === 401) setError('请先登录后再发布资讯。')
+        else if (publishError.status === 403) setError('你没有发布资讯的权限。')
+        else if (publishError.code === 'invalid_input') setError('请检查填写内容。')
+        else setError('资讯没有发布成功，请稍后再试。')
+      } else {
+        setError('资讯没有发布成功，请稍后再试。')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SheetShell
+      eyebrow="OFFICIAL NEWS"
+      title="发布资讯"
+      intro="有权限的用户可直接发布资讯，无需二次审核。"
+      onClose={onClose}
+      onSubmit={submit}
+      busy={busy}
+      error={error}
+      submitLabel="发布资讯"
+    >
+      <label className="field">
+        <span>标题</span>
+        <input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={160}
+          minLength={4}
+          required
+        />
+      </label>
+      <div className="form-grid-two">
+        <label className="field">
+          <span>分类</span>
+          <input value={category} onChange={(event) => setCategory(event.target.value)} maxLength={40} />
+        </label>
+        <label className="field">
+          <span>来源</span>
+          <input value={source} onChange={(event) => setSource(event.target.value)} maxLength={120} />
+        </label>
+      </div>
+      <ImageUploadField
+        value={cover}
+        onChange={setCover}
+        max={1}
+        label="资讯封面"
+        buttonText="上传封面"
+      />
+      <label className="field">
+        <span>摘要（可选）</span>
+        <textarea
+          value={excerpt}
+          onChange={(event) => setExcerpt(event.target.value)}
+          rows={2}
+          maxLength={300}
+        />
+      </label>
+      <label className="field">
+        <span>正文</span>
+        <textarea
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          rows={7}
+          maxLength={20000}
+          required
+        />
+      </label>
+      <CharacterPicker value={characters} onChange={setCharacters} label="相关角色（可多选）" />
     </SheetShell>
   )
 }

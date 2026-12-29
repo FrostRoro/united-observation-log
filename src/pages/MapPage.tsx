@@ -15,14 +15,6 @@ const TIANDITU_KEY = '58dab168f1d872e7aa8af413a92b0e36'
 const TIANDITU_SK = '47fbb0dd56d18ff31acd39c3b37d43dd'
 const USE_TIANDITU = Boolean(TIANDITU_KEY)
 
-type MapFilter = 'all' | 'official' | 'fan'
-
-const mapFilters: Array<{ key: MapFilter; label: string }> = [
-  { key: 'all', label: '全部' },
-  { key: 'official', label: '官方' },
-  { key: 'fan', label: '同人' },
-]
-
 const pad2 = (value: number) => String(value).padStart(2, '0')
 const weekdayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -62,10 +54,6 @@ function hasCoordinates(event: EventItem): event is EventItem & { lat: number; l
   )
 }
 
-function matchesFilter(event: EventItem, filter: MapFilter): boolean {
-  return filter === 'all' || event.category === filter
-}
-
 function sortByDateAsc(a: EventItem, b: EventItem): number {
   return (
     a.event_date.localeCompare(b.event_date) ||
@@ -96,16 +84,13 @@ export function MapPage({ theme }: { theme: Theme }) {
   const mapRef = useRef<L.Map | null>(null)
   const markersRef = useRef<L.LayerGroup | null>(null)
   const [tilesFailed, setTilesFailed] = useState(false)
-  const [mapFilter, setMapFilter] = useState<MapFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const [todayDate] = useState(() => new Date())
   const today = `${todayDate.getFullYear()}-${pad2(todayDate.getMonth() + 1)}-${pad2(todayDate.getDate())}`
 
   const locatedEvents = items.filter(hasCoordinates)
-  const visibleEvents = locatedEvents
-    .filter((event) => matchesFilter(event, mapFilter))
-    .sort(sortByDateAsc)
+  const visibleEvents = locatedEvents.slice().sort(sortByDateAsc)
   const selectedEvent = dismissed
     ? null
     : visibleEvents.find((event) => event.id === selectedId) ?? pickDefaultEvent(visibleEvents, today)
@@ -218,10 +203,7 @@ export function MapPage({ theme }: { theme: Theme }) {
     if (!map || !layer) return
 
     layer.clearLayers()
-    const events = items
-      .filter(hasCoordinates)
-      .filter((event) => matchesFilter(event, mapFilter))
-      .sort(sortByDateAsc)
+    const events = items.filter(hasCoordinates).slice().sort(sortByDateAsc)
 
     for (const event of events) {
       const isSelected = event.id === selectedEventId
@@ -236,14 +218,12 @@ export function MapPage({ theme }: { theme: Theme }) {
         })
         .addTo(layer)
     }
-  }, [items, mapFilter, selectedEventId])
+  }, [items, selectedEventId])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const events = items
-      .filter(hasCoordinates)
-      .filter((event) => matchesFilter(event, mapFilter))
+    const events = items.filter(hasCoordinates)
     if (events.length === 0) return
     const bounds = L.latLngBounds(events.map((event) => [event.lat, event.lng] as [number, number]))
     map.fitBounds(bounds, {
@@ -251,13 +231,7 @@ export function MapPage({ theme }: { theme: Theme }) {
       paddingBottomRight: [48, 220],
       maxZoom: 6,
     })
-  }, [items, mapFilter])
-
-  const chooseFilter = (next: MapFilter) => {
-    setMapFilter(next)
-    setSelectedId(null)
-    setDismissed(false)
-  }
+  }, [items])
 
   return (
     <section
@@ -266,26 +240,6 @@ export function MapPage({ theme }: { theme: Theme }) {
     >
       <div className="map-canvas map-canvas--live">
         <div ref={containerRef} className="map-leaflet" />
-
-        <div className="map-toolbar" role="tablist" aria-label="地图筛选">
-          {mapFilters.map((filter) => {
-            const count = locatedEvents.filter((event) => matchesFilter(event, filter.key)).length
-            return (
-              <button
-                key={filter.key}
-                type="button"
-                role="tab"
-                aria-selected={mapFilter === filter.key}
-                className={`filter-chip${mapFilter === filter.key ? ' is-active' : ''}`}
-                onClick={() => chooseFilter(filter.key)}
-              >
-                <span className={`filter-dot filter-dot--${filter.key}`} />
-                {filter.label}
-                <span className="filter-count">{count}</span>
-              </button>
-            )
-          })}
-        </div>
 
         <a className="map-calendar-link" href="#activities">
           <Icon name="calendar" size={14} />
