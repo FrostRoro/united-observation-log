@@ -17,7 +17,7 @@
 - 地图页为全页地图：左侧缩放，底部活动信息浮窗；点击浮窗或点位进入活动详情；底图使用天地图（矢量底图 + 注记），天地图请求失败时自动回退 OpenStreetMap；
 - 活动页提供**日历 / 时间轴**两种视图、分类筛选、月份切换与日期选择；日历和时间轴展示数据库中的全部活动（含线上活动）；“今天”按钮已移除，视图切换按钮位于页头；
 - 活动页提供“发布活动”入口：普通用户提交后进入后台审核；管理员和协管员直接发布，线上活动和线下活动均可提交；
-- 发布活动和后台活动点位均支持地点搜索：输入地点名称后由天地图搜索返回候选地点，自动填入名称、城市和经纬度；
+- 发布和修改活动时均支持地点搜索：输入地点名称后由天地图搜索返回候选地点，自动填入名称、城市和经纬度；
 - 活动详情页使用演示版风格的渐变封面、标签、日期时间地点、本期神人榜与活动介绍；同人活动可展示活动群名称、群号和 QQ 群分享链接；
 - 神人榜条目可进入神人事件详情页，查看事件信息、评分、态度与评论，并关联到活动；
 - 神人榜支持按活动筛选：筛选页选择年份、月份后点选活动，返回神人榜只展示该活动的神人事件，并可清除筛选；
@@ -177,12 +177,12 @@ united-observation-log/
 - 账号：`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/verify-email`、`POST /api/v1/auth/resend-verification`、`POST /api/v1/auth/forgot-password`、`POST /api/v1/auth/reset-password`、`GET/PATCH /api/v1/me`、`GET /api/v1/me/identities`、`GET /api/v1/me/submissions`、`GET /api/v1/me/stats`、`GET /api/v1/auth/providers`；
 - 账号：注册页可直接设置昵称（最长 10 个字符，留空使用默认昵称）；登录后“我的”页面以“昵称#UID”显示，例如“霜洛#0000”；
 - 账号：`GET /api/v1/users/search?q=昵称或UID` 供登录用户搜索神人候选人；
-- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/events/:id/checkin`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开，神人事件、社区动态和活动投稿进入后台审核；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；
+- 互动与投稿：`POST /api/v1/hall/:id/rating`、`POST /api/v1/hall/:id/reactions`（`emoji` 字段）、`POST /api/v1/hall/:id/comments`、`POST /api/v1/hall/:id/protagonists/claim`、`POST /api/v1/events/:id/checkin`、`POST /api/v1/submissions/moment`、`POST /api/v1/submissions/news`、`POST /api/v1/submissions/event`；互动与投稿要求登录，评论即时公开；普通用户的神人事件、社区动态和活动投稿进入后台审核，管理员和协管员直接发布；活动/资讯投稿携带 `characters` 数组，多人时保存为“综合”；
 - 用户数据：`GET /api/v1/me/checkins` 返回当前用户打卡过的活动（含主位置坐标），`GET /api/v1/me/stats` 的 `checkins` 为打卡次数；活动详情接口返回当前用户的 `checkedIn` 状态；
 - 活动互动：`GET /api/v1/events/:id/interactions`、`POST /api/v1/events/:id/rating`、`POST /api/v1/events/:id/reactions`（仅支持 ❤️ / 👍 / 🤔 / 😭 / 😐）、`POST /api/v1/events/:id/comments`；互动要求登录，评分 1–5 星；`GET /api/v1/me/stats` 的评分、评论数同时包含活动互动；
 - 神人指数（满分 100）：用户评分均值占 50 分（`50 × 平均分 / 5`），评分人数占 20 分（20 人封顶，每人 1 分），态度数量占 20 分（30 个封顶），评论数量占 10 分（10 条封顶）；结果保留一位小数，按得分从高到低排序；
 - 态度：默认展示 🍼、㊗️、🤣、❓、❤️ 五个 emoji，并有加号选择更多 emoji；有用户选择态度后，展示该条目下使用人数最多的 emoji（最多五个，不足五个则展示已用的）；
-- 活动支持多个打卡点位：管理员在后台“活动点位”中录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
+- 活动支持多个打卡点位：发布和修改活动时录入名称和 WGS84 经纬度并指定主位置；大地图只显示主位置，活动详情页的小地图显示全部点位、用户位置和顺路路线；
 - 详情页路线从用户当前位置出发，按最近邻顺序连接全部点位；未授权或无法获取定位时从主位置出发。小地图右下角“导航到这里”指向路线第 1 站，可选择高德、百度、腾讯或苹果地图打开；
 - 活动详情页包含天地图小地图，标出活动所在位置；
 - 管理后台：`GET /api/v1/admin/overview`（含 `counts` 与 `traffic`）、`GET/POST /api/v1/admin/events`、`GET/PUT /api/v1/admin/events/:id/locations`、`GET/PUT /api/v1/admin/events/:id/group`、`GET/POST /api/v1/admin/news`、`GET /api/v1/admin/submissions`、`POST /api/v1/admin/submissions/:kind/:id/review`（`kind` 为 `moment` / `news` / `event`）、`GET /api/v1/admin/users`；
