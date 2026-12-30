@@ -22,9 +22,12 @@ import { fileURLToPath } from 'node:url'
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '..')
 const DEFAULT_DB = '31aff899-dcff-40b9-b72b-9c29591846d6'
-const SOURCE_ID = 'official_site'
-const SOURCE_NAME = 'KAMITSUBAKI STUDIO 官网'
-const SOURCE_URL = 'https://kamitsubaki.jp/'
+const FALLBACK_SOURCE = {
+  id: 'official_site',
+  kind: 'site',
+  name: 'KAMITSUBAKI STUDIO 官网',
+  url: 'https://kamitsubaki.jp/',
+}
 const CHARACTER_TAGS = [
   '花譜',
   '理芽',
@@ -216,6 +219,21 @@ function main() {
 
   const rawByExternalId = new Map(raw.items.map((item) => [item.external_id, item]))
   const fetchedAt = raw.fetched_at || new Date().toISOString()
+  const rawSource = raw.source && typeof raw.source === 'object' ? raw.source : {}
+  const fallbackSource = {
+    id:
+      typeof rawSource.key === 'string' && rawSource.key ? rawSource.key : FALLBACK_SOURCE.id,
+    kind:
+      typeof rawSource.kind === 'string' && rawSource.kind
+        ? rawSource.kind
+        : FALLBACK_SOURCE.kind,
+    name:
+      typeof rawSource.name === 'string' && rawSource.name
+        ? rawSource.name
+        : FALLBACK_SOURCE.name,
+    url:
+      typeof rawSource.url === 'string' && rawSource.url ? rawSource.url : FALLBACK_SOURCE.url,
+  }
 
   const records = []
   for (const item of translated.items) {
@@ -238,6 +256,19 @@ function main() {
       external_id: rawItem.external_id,
       kind: rawItem.kind,
       source_url: rawItem.source_url,
+      sourceId:
+        typeof rawItem.source_id === 'string' && rawItem.source_id
+          ? rawItem.source_id
+          : fallbackSource.id,
+      sourceKind: fallbackSource.kind,
+      sourceName:
+        typeof rawItem.source_name === 'string' && rawItem.source_name
+          ? rawItem.source_name
+          : fallbackSource.name,
+      sourceProfileUrl:
+        typeof rawItem.source_account_url === 'string' && rawItem.source_account_url
+          ? rawItem.source_account_url
+          : fallbackSource.url,
       original_title: rawItem.original_title || '',
       published_at: rawItem.published_at || fetchedAt,
       category: rawItem.kind === 'news' ? payload.category : item.category || '演出',
@@ -253,27 +284,51 @@ function main() {
   let created = 0
   let skipped = 0
 
-  // 来源记录
-  runCf(
-    `INSERT INTO ingest_sources (id, kind, name, url, enabled, last_fetched_at, created_at, updated_at)
-     VALUES (${sqlValue(SOURCE_ID)}, ${sqlValue('site')}, ${sqlValue(SOURCE_NAME)}, ${sqlValue(SOURCE_URL)}, 1, ${sqlValue(fetchedAt)}, ${sqlValue(now)}, ${sqlValue(now)})
-     ON CONFLICT(id) DO UPDATE SET
-       kind = excluded.kind,
-       name = excluded.name,
-       url = excluded.url,
-       enabled = 1,
-       last_fetched_at = excluded.last_fetched_at,
-       updated_at = excluded.updated_at`,
-  )
+  // 来源记录（官网与 X 账号可以同时出现在同一批原始文件中）
+  const sources = new Map()
+  for (const record of records) {
+    if (!sources.has(record.sourceId)) {
+      sources.set(record.sourceId, {
+        kind: record.sourceKind,
+        name: record.sourceName,
+        url: record.sourceProfileUrl,
+      })
+    }
+  }
+  if (sources.size === 0) {
+    sources.set(fallbackSource.id, {
+      kind: fallbackSource.kind,
+      name: fallbackSource.name,
+      url: fallbackSource.url,
+    })
+  }
+  for (const [sourceId, source] of sources) {
+    runCf(
+      `INSERT INTO ingest_sources (id, kind, name, url, enabled, last_fetched_at, created_at, updated_at)
+       VALUES (${sqlValue(sourceId)}, ${sqlValue(source.kind)}, ${sqlValue(source.name)}, ${sqlValue(source.url)}, 1, ${sqlValue(fetchedAt)}, ${sqlValue(now)}, ${sqlValue(now)})
+       ON CONFLICT(id) DO UPDATE SET
+         kind = excluded.kind,
+         name = excluded.name,
+         url = excluded.url,
+         enabled = 1,
+         last_fetched_at = excluded.last_fetched_at,
+         updated_at = excluded.updated_at`,
+    )
+  }
 
+  const createdBySource = new Map()
+  const fetchedBySource = new Map()
+  for (const record of records) {
+    fetchedBySource.set(record.sourceId, (fetchedBySource.get(record.sourceId) || 0) + 1)
+  }
   for (const record of records) {
     const sql = `INSERT OR IGNORE INTO ingest_items
       (id, source_id, external_id, kind, source_name, source_url, title, summary, body,
        original_title, published_at, category, character_tag, payload, status, fetched_at,
        created_at, updated_at)
       VALUES (
-        ${sqlValue(record.id)}, ${sqlValue(SOURCE_ID)}, ${sqlValue(record.external_id)},
-        ${sqlValue(record.kind)}, ${sqlValue(SOURCE_NAME)}, ${sqlValue(record.source_url)},
+        ${sqlValue(record.id)}, ${sqlValue(record.sourceId)}, ${sqlValue(record.external_id)},
+        ${sqlValue(record.kind)}, ${sqlValue(record.sourceName)}, ${sqlValue(record.source_url)},
         ${sqlValue(record.title)}, ${sqlValue(record.summary)}, ${sqlValue(record.body)},
         ${sqlValue(record.original_title)}, ${sqlValue(record.published_at)},
         ${sqlValue(record.category)}, ${sqlValue(record.character_tag)},
@@ -283,27 +338,41 @@ function main() {
     const result = runCf(sql)
     const meta = blocksOf(result)[0]?.meta
     if (meta && typeof meta.changes === 'number') {
-      if (meta.changes > 0) created += 1
-      else skipped += 1
+      if (meta.changes > 0) {
+        created += 1
+        createdBySource.set(record.sourceId, (createdBySource.get(record.sourceId) || 0) + 1)
+      } else {
+        skipped += 1
+      }
     } else {
       created += 1
+      createdBySource.set(record.sourceId, (createdBySource.get(record.sourceId) || 0) + 1)
     }
     console.log(`已写入待审：${record.external_id} ${record.title}`)
   }
 
-  const runId = `official-${now.replace(/[-:]/g, '')}-${Math.random().toString(36).slice(2, 8)}`
-  runCf(
-    `INSERT INTO ingest_runs (id, source_id, started_at, finished_at, status, fetched_count, created_count, error)
-     VALUES (${sqlValue(runId)}, ${sqlValue(SOURCE_ID)}, ${sqlValue(fetchedAt)}, ${sqlValue(new Date().toISOString())}, 'success', ${records.length}, ${created}, NULL)`,
-  )
-
-  const pending = blocksOf(
+  const runIds = []
+  let runIndex = 0
+  for (const [sourceId] of sources) {
+    const runId = `ingest-${now.replace(/[-:]/g, '')}-${runIndex}-${Math.random().toString(36).slice(2, 8)}`
+    runIds.push(runId)
     runCf(
-      `SELECT kind, COUNT(*) AS n FROM ingest_items
-        WHERE source_id = ${sqlValue(SOURCE_ID)} AND status = 'pending'
-        GROUP BY kind`,
-    ),
-  )[0]?.results ?? []
+      `INSERT INTO ingest_runs (id, source_id, started_at, finished_at, status, fetched_count, created_count, error)
+       VALUES (${sqlValue(runId)}, ${sqlValue(sourceId)}, ${sqlValue(fetchedAt)}, ${sqlValue(new Date().toISOString())}, 'success', ${fetchedBySource.get(sourceId) || 0}, ${createdBySource.get(sourceId) || 0}, NULL)`,
+    )
+    runIndex += 1
+  }
+
+  const sourceIds = [...sources.keys()]
+  const pending =
+    blocksOf(
+      runCf(
+        `SELECT kind, COUNT(*) AS n FROM ingest_items
+          WHERE source_id IN (${sourceIds.map((sourceId) => sqlValue(sourceId)).join(', ')})
+            AND status = 'pending'
+          GROUP BY kind`,
+      ),
+    )[0]?.results ?? []
   const pendingCounts = { news: 0, event: 0 }
   for (const row of pending) {
     if (row.kind === 'news' || row.kind === 'event') pendingCounts[row.kind] = row.n
@@ -317,7 +386,8 @@ function main() {
         pending: { news: pendingCounts.news, events: pendingCounts.event },
         rawFile: path.resolve(rawFile),
         translatedFile: path.resolve(translatedFile),
-        runId,
+        runId: runIds[0] || null,
+        runIds,
         db: DB_ID,
       },
       null,

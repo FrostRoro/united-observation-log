@@ -1,0 +1,34 @@
+{
+  "accounts": [
+    {
+      "username": "kamitsubaki_jp",
+      "name": "KAMITSUBAKI STUDIO",
+      "enabled": true
+    },
+    {
+      "username": "srd_kamitsubaki",
+      "name": "神椿物語研究開発部",
+      "enabled": true
+    },
+    {
+      "username": "uc_kamitsubaki",
+      "name": "神椿市復興課",
+      "enabled": true
+    },
+    {
+      "username": "anm_kamitsubaki",
+      "name": "TVアニメ「神椿市建設中。」",
+      "enabled": true
+    },
+    {
+      "username": "VWP_virtual",
+      "name": "V.W.P",
+      "enabled": true
+    },
+    {
+      "username": "kamitsubaki_eng",
+      "name": "KAMITSUBAKI STUDIO English",
+      "enabled": false
+    }
+  ]
+}

@@ -14,10 +14,12 @@
     "deploy:staging": "cf deploy --mode staging",
     "deploy:production": "cf deploy --mode production",
     "cf:dev": "cf dev",
+    "x:fetch": "node scripts/x-fetch.mjs",
     "github:sourcing": "node scripts/github-search.mjs"
   },
   "dependencies": {
     "@marsidev/react-turnstile": "1.7.0",
+    "@the-convocation/twitter-scraper": "0.22.3",
     "browser-image-compression": "^2.0.2",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",

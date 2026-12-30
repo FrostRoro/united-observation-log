@@ -53,3 +53,18 @@
 - 结论：**采用 yet-another-react-lightbox 3.33.3**，仅在社区动态详情页按需加载，使用基础图片浏览能力和滑动手势。
 - 许可证与合规备注：MIT；无运行时依赖；保留原有图片压缩与上传限制，不改变图片存储。
 
+## 2026-12-30 — X 官方账号推文抓取（已采用）
+
+- 需求：抓取指定 X 官方账号的公开推文，生成待审资讯；不改用 X 官方 API 付费档，不需要 X 登录。
+- 候选：
+  - [the-convocation/twitter-scraper](https://github.com/the-convocation/twitter-scraper)：MIT，0.22.3，约 644 stars，最近推送 2026-04-01；Node.js，访客时间线、单条推文和用户资料可在未登录状态下使用；搜索、登录等部分能力需要真实账号；npm 依赖约 66 个。
+  - [ythx-101/x-tweet-fetcher](https://github.com/ythx-101/x-tweet-fetcher)：MIT，3.1.0，约 1,044 stars，最近推送 2026-11-12；Python CLI；单条推文走 FxTwitter，时间线/搜索依赖 Nitter 或浏览器，而 Nitter 已于 2026-10-09 归档，时间线路径维护风险高。
+  - [vladkens/twscrape](https://github.com/vladkens/twscrape)：MIT，约 3.1k stars，最近推送 2026-12-25；Python，多账号轮换和限流处理较完整，但必须维护 X 账号池，账号封禁与凭据管理风险更高。
+  - [d60/twikit](https://github.com/d60/twikit)：MIT，约 4.8k stars，最近推送 2026-03-10；Python，使用 X 内部接口并需要登录凭据，同样存在账号风险。
+- 结论：**采用 `@the-convocation/twitter-scraper` 0.22.3 的访客时间线接口**，只读取 `ingest/x-accounts.json` 中启用的公开官方账号；不使用登录、搜索或发帖能力。
+- 采用理由：Node.js 与现有 `scripts/*.mjs` 抓取流程一致；实测 `getTweets('jack', 5)`、`getTweet('20')`、`getProfile('jack')` 无需登录即可返回数据；不引入 Python 运行时，也不依赖已归档的 Nitter。`x-tweet-fetcher` 的时间线能力依赖 Nitter，`twscrape`/`twikit` 需要维护账号池，均不适合当前小规模官方账号抓取。
+- 迁移范围：新增 `scripts/x-fetch.mjs`、`ingest/x-accounts.json`、`ingest/X_AUTOMATION.md`；通用化 `scripts/official-push.mjs`，按原始条目中的 `source_id` / `source_name` / `source_account_url` 写入 `ingest_sources` 和 `ingest_items`；README 的 X 只使用官方 API 规则改为允许第三方抓取工具。
+- 验证方式：用测试账号运行访客时间线抓取并检查原始 JSON；用 staging D1 验证 X 来源推送、去重和清理；确认不下载图片/视频、不自动审核。
+- 实测结果：`getTweets('jack', 5)` 返回 5 条推文；`getTweet('20')` 返回单条推文；`getProfile('jack')` 返回资料；`searchTweets('from:jack', 3)` 返回 `AuthenticationError: Scraper is not logged-in for search`，因此本接入不启用搜索。官方账号 `kamitsubaki_jp`、`uc_kamitsubaki`、`anm_kamitsubaki`、`VWP_virtual` 的访客时间线可读，`srd_kamitsubaki` 当前无可用推文；`kamitsubaki_eng` 默认停用。
+- 许可证与合规备注：MIT；仅抓取公开推文和公开账号资料，不保存登录凭据或 cookies；保留原文链接与人工审核；X 前端接口和服务条款可能变化，需在维护时重新验证。第三方抓取不等同于官方 API，不承诺长期稳定性。
+
