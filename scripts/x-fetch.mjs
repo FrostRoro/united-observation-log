@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { Scraper } from '@the-convocation/twitter-scraper'
+import { ErrorRateLimitStrategy, Scraper } from '@the-convocation/twitter-scraper'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '..')
@@ -258,7 +258,11 @@ async function main() {
     : rowsOf(runCf("SELECT external_id FROM ingest_items WHERE external_id LIKE 'x:%'"))
   const existingIds = new Set(existingRows.map((row) => row.external_id))
 
-  const scraper = new Scraper()
+  const scraper = new Scraper({
+    rateLimitStrategy: new ErrorRateLimitStrategy(),
+    fetch: (input, init) =>
+      fetch(input, { ...init, signal: AbortSignal.timeout(30000) }),
+  })
   const items = []
   const seen = new Set()
   const errors = []
