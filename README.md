@@ -81,7 +81,7 @@ cf d1 migrations apply 31aff899-dcff-40b9-b72b-9c29591846d6   # production
 
 staging 当前包含 2 个示例活动、2 条示例资讯和 2 条示例神人榜记录，由 `scripts/seed-staging-demo.sql` 写入；**production 不执行该脚本**，但当前 production 的示例活动内容（含上海示例活动的 3 个打卡点和同人活动群示例）已与 staging 同步。
 
-当前部署状态：production 与 staging 均为 V0.2-0019，D1 均已应用 `0001`–`0017` 迁移。production 用户 UID 继续按现有顺序分配。
+当前部署状态：production 与 staging 均为 V0.2-0020，D1 均已应用 `0001`–`0018` 迁移。production 用户 UID 继续按现有顺序分配。
 
 ## 技术栈
 
