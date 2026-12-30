@@ -21,7 +21,7 @@
       "enabled": true
     },
     {
-      "username": "VWP_virtual",
+      "username": "vwp_virtual",
       "name": "V.W.P",
       "enabled": true
     },
@@ -29,6 +29,151 @@
       "username": "kamitsubaki_eng",
       "name": "KAMITSUBAKI STUDIO English",
       "enabled": false
+    },
+    {
+      "username": "koko_info0",
+      "name": "幸祜",
+      "enabled": true
+    },
+    {
+      "username": "kaf_info",
+      "name": "花譜",
+      "enabled": true
+    },
+    {
+      "username": "rim_staff",
+      "name": "理芽",
+      "enabled": true
+    },
+    {
+      "username": "harusaruhi_info",
+      "name": "春猿火",
+      "enabled": true
+    },
+    {
+      "username": "isekai_info",
+      "name": "ヰ世界情緒",
+      "enabled": true
+    },
+    {
+      "username": "asu_virtual",
+      "name": "明透",
+      "enabled": true
+    },
+    {
+      "username": "bema_virtual",
+      "name": "BEMA",
+      "enabled": true
+    },
+    {
+      "username": "qurux2_flower",
+      "name": "",
+      "enabled": true
+    },
+    {
+      "username": "ciel_staff51",
+      "name": "CIEL",
+      "enabled": true
+    },
+    {
+      "username": "sooda_oda",
+      "name": "Sooda",
+      "enabled": true
+    },
+    {
+      "username": "kuusou_virtual",
+      "name": "",
+      "enabled": true
+    },
+    {
+      "username": "girls_rev_pj",
+      "name": "少女革命計画",
+      "enabled": true
+    },
+    {
+      "username": "orihime_gr",
+      "name": "御莉姫",
+      "enabled": true
+    },
+    {
+      "username": "kakyoin_gr",
+      "name": "佳鏡院",
+      "enabled": true
+    },
+    {
+      "username": "garasumiya_gr",
+      "name": "硝子宮",
+      "enabled": true
+    },
+    {
+      "username": "hinageshi_gr",
+      "name": "",
+      "enabled": true
+    },
+    {
+      "username": "mikoto_gr",
+      "name": "美古途",
+      "enabled": true
+    },
+    {
+      "username": "yunagi_gr",
+      "name": "夕凪機",
+      "enabled": true
+    },
+    {
+      "username": "info_kanzaki",
+      "name": "神崎",
+      "enabled": true
+    },
+    {
+      "username": "guiano_info",
+      "name": "Guiano",
+      "enabled": true
+    },
+    {
+      "username": "valis_chino",
+      "name": "CHINO",
+      "enabled": true
+    },
+    {
+      "username": "valis_vitte",
+      "name": "VITTE",
+      "enabled": true
+    },
+    {
+      "username": "valis_rara",
+      "name": "RARA",
+      "enabled": true
+    },
+    {
+      "username": "valis_neffy",
+      "name": "NEFFY",
+      "enabled": true
+    },
+    {
+      "username": "valis_myu",
+      "name": "MYU",
+      "enabled": true
+    },
+    {
+      "username": "empty_old_city",
+      "name": "Empty old City",
+      "enabled": true
+    },
+    {
+      "username": "dust_cell",
+      "name": "DUSTCELL",
+      "enabled": true
+    },
+    {
+      "username": "piedpiper2045",
+      "name": "PIEDPIPER",
+      "enabled": true
+    },
+    {
+      "username": "findmestore",
+      "name": "FINDME STORE",
+      "enabled": true
     }
   ]
 }

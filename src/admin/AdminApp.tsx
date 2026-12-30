@@ -22,13 +22,22 @@ import type {
   User,
 } from '../types'
 
-type AdminSection = 'overview' | 'review' | 'users'
+type AdminSection = 'overview' | 'review' | 'accounts' | 'users'
 
 const sections: Array<{ key: AdminSection; label: string }> = [
   { key: 'overview', label: '概览' },
   { key: 'review', label: '审核' },
+  { key: 'accounts', label: '抓取账号' },
   { key: 'users', label: '用户' },
 ]
+
+interface XAccountItem {
+  username: string
+  displayName: string
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
 
 interface IngestItem {
   id: string
@@ -63,6 +72,10 @@ const errorText = (code: string): string => {
       return '抓取内容字段不完整，无法发布'
     case 'already_reviewed':
       return '这条内容已经审核过'
+    case 'already_exists':
+      return '这个账号已经在抓取列表中'
+    case 'not_found':
+      return '记录不存在'
     case 'network_error':
       return '网络异常，请稍后再试'
     default:
@@ -1436,6 +1449,205 @@ function UsersSection() {
   )
 }
 
+function XAccountsSection() {
+  const [items, setItems] = useState<XAccountItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [username, setUsername] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  const load = async () => {
+    try {
+      const payload = await apiRequest<{ ok: boolean; items: XAccountItem[] }>(
+        '/api/v1/admin/x-accounts',
+      )
+      setItems(payload.items ?? [])
+      setError('')
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest<{ ok: boolean; items: XAccountItem[] }>('/api/v1/admin/x-accounts')
+      .then((payload) => {
+        if (cancelled) return
+        setItems(payload.items ?? [])
+        setError('')
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorText(errorCode(err)))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const value = username.trim().replace(/^@/, '').toLowerCase()
+    if (!/^[a-z0-9_]{1,15}$/.test(value)) {
+      setError('请输入有效的 X 账号（字母、数字、下划线，最多 15 个字符）。')
+      return
+    }
+    setBusy('add')
+    setError('')
+    try {
+      await apiRequest('/api/v1/admin/x-accounts', {
+        method: 'POST',
+        body: JSON.stringify({ username: value, displayName: displayName.trim() }),
+      })
+      setUsername('')
+      setDisplayName('')
+      await load()
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const toggle = async (item: XAccountItem) => {
+    setBusy(`toggle:${item.username}`)
+    setError('')
+    try {
+      await apiRequest(`/api/v1/admin/x-accounts/${encodeURIComponent(item.username)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: !item.enabled }),
+      })
+      await load()
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const remove = async (item: XAccountItem) => {
+    if (!window.confirm(`确定删除抓取账号 @${item.username} 吗？删除后下次抓取不再包含该账号。`)) {
+      return
+    }
+    setBusy(`delete:${item.username}`)
+    setError('')
+    try {
+      await apiRequest(`/api/v1/admin/x-accounts/${encodeURIComponent(item.username)}`, {
+        method: 'DELETE',
+      })
+      await load()
+    } catch (err) {
+      setError(errorText(errorCode(err)))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const keyword = query.trim().replace(/^@/, '').toLowerCase()
+  const visible = items.filter(
+    (item) =>
+      !keyword ||
+      item.username.toLowerCase().includes(keyword) ||
+      item.displayName.toLowerCase().includes(keyword),
+  )
+  const enabledCount = items.filter((item) => item.enabled).length
+
+  return (
+    <div className="admin-section">
+      {error && <p className="form-error">{error}</p>}
+      <div className="admin-list-block">
+        <div className="admin-form-head">
+          <h2>X 抓取账号</h2>
+          <span className="admin-account-summary">
+            共 {items.length} 个 · 启用 {enabledCount} 个
+          </span>
+        </div>
+        <p className="admin-message">抓取脚本只读取启用的账号；修改后下一次抓取立即生效。</p>
+        <div className="x-account-toolbar">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索 @账号或显示名称"
+            aria-label="搜索抓取账号"
+            maxLength={60}
+          />
+        </div>
+        <form className="x-account-toolbar" onSubmit={add}>
+          <input
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="@账号，例如 @kaf_info"
+            aria-label="新增抓取账号"
+            maxLength={16}
+          />
+          <input
+            type="text"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            placeholder="显示名称（可选）"
+            aria-label="新增账号显示名称"
+            maxLength={60}
+          />
+          <button
+            type="submit"
+            className="admin-small-button"
+            disabled={busy === 'add'}
+          >
+            {busy === 'add' ? '添加中…' : '添加账号'}
+          </button>
+        </form>
+        {loading && <p className="admin-message">正在读取…</p>}
+        {!loading && visible.length === 0 && (
+          <p className="admin-message">{keyword ? '没有匹配的账号' : '暂无抓取账号'}</p>
+        )}
+        {!loading && visible.length > 0 && (
+          <div className="admin-list">
+            {visible.map((item) => (
+              <article className="admin-list-item" key={item.username}>
+                <div>
+                  <h3>
+                    @{item.username}
+                    <span className="admin-account-name">
+                      {item.displayName || '未设置显示名称'}
+                    </span>
+                  </h3>
+                  <p>{item.enabled ? '已启用，下次抓取时执行' : '已停用，不会抓取'}</p>
+                </div>
+                <div className="admin-event-meta">
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--muted"
+                    onClick={() => void toggle(item)}
+                    disabled={Boolean(busy)}
+                  >
+                    {item.enabled ? '停用' : '启用'}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-small-button admin-small-button--danger"
+                    onClick={() => void remove(item)}
+                    disabled={Boolean(busy)}
+                  >
+                    删除
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [section, setSection] = useState<AdminSection>('overview')
   const { theme, toggleTheme } = useTheme()
@@ -1492,6 +1704,7 @@ function AdminDashboard({ me, onLogout }: { me: User; onLogout: () => void }) {
         <main className="admin-main">
           {section === 'overview' && <AdminOverview />}
           {section === 'review' && <ReviewSection />}
+          {section === 'accounts' && <XAccountsSection />}
           {section === 'users' && <UsersSection />}
         </main>
       </div>

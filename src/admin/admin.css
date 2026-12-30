@@ -683,3 +683,44 @@
     justify-content: flex-end;
   }
 }
+
+.admin-account-summary {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.admin-account-name {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.x-account-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.x-account-toolbar input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  background-color: var(--input-bg);
+}
+
+.x-account-toolbar input:focus {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--chip-bg);
+}
+
+.x-account-toolbar .admin-small-button {
+  flex-shrink: 0;
+}

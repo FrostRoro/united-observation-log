@@ -152,7 +152,7 @@ function normalizeUsername(value) {
   return String(value || '').trim().replace(/^@/, '')
 }
 
-function loadAccounts() {
+async function loadAccounts() {
   if (process.env.X_ACCOUNTS) {
     const usernames = process.env.X_ACCOUNTS.split(',')
       .map(normalizeUsername)
@@ -162,6 +162,31 @@ function loadAccounts() {
       name: username,
       enabled: true,
     }))
+  }
+
+  try {
+    const rows = rowsOf(
+      runCf(
+        'SELECT username, display_name, enabled FROM x_ingest_accounts WHERE enabled = 1 ORDER BY username',
+      ),
+    )
+    return rows
+      .map((row) => {
+        const username = normalizeUsername(row.username)
+        if (!username) return null
+        return {
+          username,
+          name: typeof row.display_name === 'string' && row.display_name ? row.display_name : username,
+          enabled: true,
+        }
+      })
+      .filter(Boolean)
+  } catch (error) {
+    console.error(
+      `x_ingest_accounts 读取失败，回退到 ingest/x-accounts.json：${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    )
   }
 
   const file = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8'))
@@ -222,7 +247,7 @@ function toIsoDate(tweet, fallback) {
 async function main() {
   const fetchedAt = new Date().toISOString()
   const cutoff = new Date(Date.now() - MAX_AGE_DAYS * 86400000).toISOString()
-  const accounts = loadAccounts()
+  const accounts = await loadAccounts()
   if (accounts.length === 0) {
     throw new Error('没有启用的 X 账号：请检查 ingest/x-accounts.json 或 X_ACCOUNTS')
   }

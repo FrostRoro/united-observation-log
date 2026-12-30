@@ -5,7 +5,7 @@
 ## 固定路径与目标
 
 - 项目目录：`E:\#DSHproject\默认工作区\united-observation-log`
-- 账号配置：`ingest/x-accounts.json`
+- 账号配置：管理后台 → **抓取账号**（D1 表 `x_ingest_accounts`）；`ingest/x-accounts.json` 仅作为本地回退和初始清单
 - 抓取脚本：`scripts/x-fetch.mjs`
 - 入库脚本：`scripts/official-push.mjs`
 - 后台：`https://admin.unitedobs.com/` → **审核** → **官网抓取**
@@ -15,21 +15,22 @@
 
 ## 账号配置
 
-默认启用账号见 `ingest/x-accounts.json`。每个账号包含 `username`、`name`、`enabled`；设置 `enabled: false` 可停用。当前默认启用：
+账号名单保存在 production D1 的 `x_ingest_accounts` 表，由管理后台“抓取账号”页面维护。页面支持：
 
-- `kamitsubaki_jp`（KAMITSUBAKI STUDIO）
-- `srd_kamitsubaki`（神椿物語研究開発部）
-- `uc_kamitsubaki`（神椿市復興課）
-- `anm_kamitsubaki`（TVアニメ「神椿市建設中。」）
-- `VWP_virtual`（V.W.P）
+- 搜索账号或显示名称；
+- 添加账号（输入 `@username`，可填写显示名称）；
+- 启用 / 停用账号；
+- 删除账号。
 
-`kamitsubaki_eng` 当前未启用。需要临时覆盖账号时：
+`scripts/x-fetch.mjs` 只读取 `enabled = 1` 的账号，后台修改在下一次抓取时生效。迁移脚本为 `migrations/0018_x_ingest_accounts.sql`。
+
+初始名单包含 35 个账号（包括 KAMITSUBAKI STUDIO、各艺人/企划及团队账号），其中 `kamitsubaki_eng` 初始停用。若数据库表不可用，脚本会回退到 `ingest/x-accounts.json`。需要临时覆盖账号时：
 
 ```powershell
 $env:X_ACCOUNTS = "kamitsubaki_jp,uc_kamitsubaki"
 ```
 
-`X_ACCOUNTS` 会完全替换配置文件中的启用账号，只用于测试或临时调整。
+`X_ACCOUNTS` 会完全替换数据库中的启用账号，只用于测试或临时调整。
 
 ## 执行步骤
 
@@ -131,4 +132,4 @@ node scripts/official-push.mjs --raw ingest/incoming/x-<原始文件名>.json --
 - 不修改代码、版本号、README 或数据库结构。
 - 不擅自补写日期、时间、场地、票价等信息；无法确认就留空并在摘要中说明。
 - 命令失败时重试一次；仍失败则停止后续入库，报告失败命令、退出码与错误信息，不写入未经翻译的条目。
-- 当前定时任务仍为“神椿官网动态抓取”，X 抓取先按本手册手动执行；需要自动调度时，再单独确认账号名单与执行时段。
+- 当前 DSH 定时任务“官方信息抓取（官网 + X）”会同时执行官网与 X 抓取；X 部分仍只读取后台启用的账号。

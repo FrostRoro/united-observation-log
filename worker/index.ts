@@ -37,7 +37,7 @@ import { verifyTurnstile } from './turnstile'
 
 export type { Env }
 
-const APP_VERSION = 'V0.2-0019'
+const APP_VERSION = 'V0.2-0020'
 
 const methodNotAllowed = () => json({ ok: false, error: 'method_not_allowed' }, { status: 405 })
 const unauthorized = () => json({ ok: false, error: 'unauthorized' }, { status: 401 })
@@ -58,6 +58,12 @@ async function requireAdmin(request: Request, env: Env): Promise<{ user: UserRow
 
 function cleanText(value: unknown, maxLength = 5000): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+const X_USERNAME_PATTERN = /^[a-z0-9_]{1,15}$/
+
+function normalizeXUsername(value: unknown): string {
+  return typeof value === 'string' ? value.trim().replace(/^@/, '').toLowerCase() : ''
 }
 
 interface ProtagonistItem {
@@ -1241,6 +1247,115 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
       .bind(resultId, now, guard.user.id, now, id)
       .run()
     return json({ ok: true, kind: item.kind, resultId })
+  }
+
+  const xAccountMatch = path.match(/^\/api\/v1\/admin\/x-accounts(?:\/([^/]+))?$/)
+  if (xAccountMatch) {
+    const rawUsername = xAccountMatch[1]
+    if (!rawUsername) {
+      if (request.method === 'GET') {
+        const q = cleanText(url.searchParams.get('q') || '', 60).toLowerCase()
+        const select = `SELECT username, display_name AS displayName, enabled,
+                               created_at AS createdAt, updated_at AS updatedAt
+                          FROM x_ingest_accounts`
+        const statement = q
+          ? env.DB.prepare(
+              `${select} WHERE lower(username) LIKE ? OR lower(display_name) LIKE ?
+               ORDER BY enabled DESC, username ASC`,
+            ).bind(`%${q}%`, `%${q}%`)
+          : env.DB.prepare(`${select} ORDER BY enabled DESC, username ASC`)
+        const result = await statement.all<{
+          username: string
+          displayName: string
+          enabled: number
+          createdAt: string
+          updatedAt: string
+        }>()
+        return json({
+          ok: true,
+          items: (result.results ?? []).map((row) => ({
+            ...row,
+            enabled: Boolean(row.enabled),
+          })),
+        })
+      }
+      if (request.method === 'POST') {
+        const body = await readJson<{
+          username?: unknown
+          displayName?: unknown
+          enabled?: unknown
+        }>(request)
+        if (!body) return invalidInput()
+        const username = normalizeXUsername(body.username)
+        if (!X_USERNAME_PATTERN.test(username)) return invalidInput()
+        const displayName = cleanText(body.displayName, 60)
+        const enabled = body.enabled === false ? 0 : 1
+        const now = new Date().toISOString()
+        const result = await env.DB.prepare(
+          `INSERT OR IGNORE INTO x_ingest_accounts
+             (username, display_name, enabled, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+          .bind(username, displayName, enabled, now, now)
+          .run()
+        const changes = (result.meta as { changes?: number } | undefined)?.changes ?? 0
+        if (changes === 0) return json({ ok: false, error: 'already_exists' }, { status: 409 })
+        return json({
+          ok: true,
+          item: { username, displayName, enabled: Boolean(enabled) },
+        })
+      }
+      return methodNotAllowed()
+    }
+
+    const username = normalizeXUsername(decodeURIComponent(rawUsername))
+    if (!X_USERNAME_PATTERN.test(username)) return invalidInput()
+    const existing = await env.DB.prepare(
+      `SELECT username, display_name AS displayName, enabled,
+              created_at AS createdAt, updated_at AS updatedAt
+         FROM x_ingest_accounts
+        WHERE username = ?`,
+    )
+      .bind(username)
+      .first<{
+        username: string
+        displayName: string
+        enabled: number
+        createdAt: string
+        updatedAt: string
+      }>()
+    if (!existing) return json({ ok: false, error: 'not_found' }, { status: 404 })
+
+    if (request.method === 'PATCH') {
+      const body = await readJson<{ enabled?: unknown; displayName?: unknown }>(request)
+      if (!body) return invalidInput()
+      const nextEnabled =
+        typeof body.enabled === 'boolean' ? (body.enabled ? 1 : 0) : existing.enabled
+      const nextDisplayName =
+        body.displayName !== undefined ? cleanText(body.displayName, 60) : existing.displayName
+      await env.DB.prepare(
+        `UPDATE x_ingest_accounts
+            SET display_name = ?, enabled = ?, updated_at = ?
+          WHERE username = ?`,
+      )
+        .bind(nextDisplayName, nextEnabled, new Date().toISOString(), username)
+        .run()
+      return json({
+        ok: true,
+        item: {
+          username,
+          displayName: nextDisplayName,
+          enabled: Boolean(nextEnabled),
+        },
+      })
+    }
+
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM x_ingest_accounts WHERE username = ?').bind(username).run()
+      return json({ ok: true })
+    }
+
+    return methodNotAllowed()
   }
 
   if (path === '/api/v1/admin/users' && request.method === 'GET') {
